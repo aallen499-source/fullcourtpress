@@ -38,7 +38,7 @@ export default async function FinderPage() {
           <h1 className={styles.title}>Coach Finder</h1>
           <p className={styles.lede}>
             Every coach in your sport, by state and division, with the address each school publishes.
-            Over 40,000 coaches at 1,200 colleges, each one read from the school&apos;s own staff page
+            Over 40,000 coaches at nearly 1,200 colleges, each one read from the school&apos;s own staff page
             with the date it was checked.
           </p>
           <div className={styles.gate}>
