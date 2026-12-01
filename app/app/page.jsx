@@ -437,6 +437,16 @@ export default function AppHome() {
   const [collegeState, setCollegeState] = useState('all');
   // Which wall the athlete just hit, so the upgrade prompt can name it.
   const [upgradeReason, setUpgradeReason] = useState(null);
+  // Coach Finder strip on the roster (api/coach-finder/count). Null until
+  // the numbers arrive; hidden for 14 days by "Not now", in this browser only.
+  const [finderTeaser, setFinderTeaser] = useState(null);
+  // Read straight from storage: the strip never renders before its numbers
+  // arrive, so the server's "false" and the browser's value cannot disagree
+  // on screen.
+  const [finderStripHidden, setFinderStripHidden] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try { return Number(window.localStorage.getItem('rg-finder-strip-until') || 0) > Date.now(); } catch { return false; }
+  });
   const [qSearch, setQSearch] = useState('');
   const [qSport, setQSport] = useState('all');
   const [qState, setQState] = useState('all');
@@ -2536,6 +2546,25 @@ export default function AppHome() {
   // opened your profile" email. Opens the write step for that one coach.
   // Read once, after the roster has loaded, then cleared from the address bar
   // so a refresh doesn't open it again.
+  // The Coach Finder strip appears at three schools, where most families
+  // stop (14 of 17 list-builders on 2026-12-01), rather than only at the
+  // ten-school limit almost nobody reached. Fetched once per page load, and
+  // only for an athlete or parent with three or more schools.
+  const rosterHasThree = coaches.length >= 3;
+  useEffect(() => {
+    if (loading || role === 'coach' || activeTab !== 'roster' || !rosterHasThree || finderStripHidden || finderTeaser) return;
+    let gone = false;
+    fetch('/api/coach-finder/count', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!gone && d && d.count > 0) setFinderTeaser(d); })
+      .catch(() => {});
+    return () => { gone = true; };
+  }, [loading, role, activeTab, rosterHasThree, finderStripHidden, finderTeaser]);
+  const hideFinderStrip = () => {
+    setFinderStripHidden(true);
+    try { window.localStorage.setItem('rg-finder-strip-until', String(Date.now() + 14 * 86400000)); } catch { /* fine */ }
+  };
+
   const deepLinkDone = useRef(false);
   useEffect(() => {
     if (loading || deepLinkDone.current || !templates.length) return;
@@ -3289,6 +3318,32 @@ export default function AppHome() {
               </button>
             </div>
           </div>
+
+          {finderTeaser && !finderStripHidden && role !== 'coach' && coaches.length >= 3 && (() => {
+            const reach = `${finderTeaser.atLeast ? 'over ' : ''}${finderTeaser.count.toLocaleString('en-US')} ${(finderTeaser.sport || '').toLowerCase()} programs`.replace(/ +/g, ' ');
+            const near = finderTeaser.nearby && finderTeaser.states?.length
+              ? `, ${finderTeaser.nearby.toLocaleString('en-US')} of them in ${finderTeaser.states.join(' and ')}`
+              : '';
+            return (
+              <div className="finder-strip">
+                <div className="finder-strip-text">
+                  {finderTeaser.allowed ? (
+                    <><b>Coach Finder is open to you.</b> It has coach addresses for {reach}{near}.</>
+                  ) : (
+                    <><b>Coach Finder</b> has coach addresses for {reach}{near}. Add any of them to your list in one click.</>
+                  )}
+                </div>
+                <div className="finder-strip-actions">
+                  {finderTeaser.allowed ? (
+                    <Link className="btn gold small" href="/app/finder">Open Coach Finder →</Link>
+                  ) : (
+                    <button type="button" className="btn gold small" onClick={() => setUpgradeReason('finder')}>See plans</button>
+                  )}
+                  <button type="button" className="link-btn finder-strip-hide" onClick={hideFinderStrip}>Not now</button>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="readiness">
             <div className="readiness-head">
@@ -5589,6 +5644,7 @@ export default function AppHome() {
           reason={upgradeReason}
           freeLimit={FREE_COACH_LIMIT}
           campWindowDays={45}
+          finder={finderTeaser}
           onClose={() => setUpgradeReason(null)}
           onComparePlans={() => setCurrentTab('plans')}
           onCheckout={startCheckout}

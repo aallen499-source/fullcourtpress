@@ -1,4 +1,4 @@
-import { canUseFinder, divisionOf, buildResults, GRANDFATHER_BEFORE } from '../lib/coach-finder.js';
+import { canUseFinder, divisionOf, buildResults, finderTeaser, schoolKeys, GRANDFATHER_BEFORE } from '../lib/coach-finder.js';
 
 let failures = 0;
 const ok = (label, cond, detail = '') => {
@@ -51,6 +51,28 @@ group('results');
   ok("a men's search skips a women's-only program", !buildResults(rows, { gender: 'men' }).some((r) => r.school === 'Women Only U'));
   ok("a women's search keeps it", buildResults(rows, { gender: 'women' }).some((r) => r.school === 'Women Only U'));
   ok('empty input', buildResults([]).length === 0 && buildResults(null).length === 0);
+}
+
+group('the roster strip numbers');
+{
+  const results = [
+    { school: 'Abilene Christian University', state: 'TX' }, { school: 'Baylor University', state: 'TX' },
+    { school: 'University of North Texas', state: 'TX' }, { school: 'Rice University', state: 'TX' },
+    { school: 'University of Oklahoma', state: 'OK' }, { school: 'Tulsa University', state: 'OK' },
+    { school: 'Gonzaga University', state: 'WA' }, { school: 'Whitworth University', state: 'WA' },
+  ];
+  const t = finderTeaser(results, ['Baylor University', 'North Texas', 'University of Oklahoma', 'Tulsa', 'Gonzaga University']);
+  ok('count is every program the Finder lists', t.count === 8);
+  ok('states with two or more roster schools, most first', t.states.join(',') === 'OK,TX' || t.states.join(',') === 'TX,OK', t.states.join(','));
+  ok('a one-school state is left out when others have two', !t.states.includes('WA'));
+  ok('nearby counts every program in those states', t.nearby === 6, String(t.nearby));
+  ok('"North Texas" matches "University of North Texas"', finderTeaser(results, ['North Texas']).states.join(',') === 'TX');
+  ok('one state only: named even with one school', finderTeaser(results, ['Gonzaga University']).states.join(',') === 'WA' && finderTeaser(results, ['Gonzaga University']).nearby === 2);
+  ok('three states, one school each: no state named', finderTeaser(results, ['Baylor University', 'Tulsa University', 'Gonzaga University']).states.length === 0 && finderTeaser(results, ['Baylor University', 'Tulsa University', 'Gonzaga University']).nearby === 0);
+  ok('the same school twice counts once', finderTeaser(results, ['Gonzaga University', 'Gonzaga University', 'Baylor University']).states.length === 0);
+  ok('unmatched roster schools change nothing', finderTeaser(results, ['Nowhere College', 'Made Up U']).states.length === 0 && finderTeaser(results, ['Nowhere College']).count === 8);
+  ok('empty roster and empty results', finderTeaser(results, []).count === 8 && finderTeaser([], ['Baylor University']).count === 0 && finderTeaser(null, null).count === 0);
+  ok('Boston College is not Boston University', !schoolKeys('Boston College').some((k) => schoolKeys('Boston University').includes(k)));
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');

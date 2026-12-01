@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { sportOf } from '@/lib/staff-page-parser';
-import { canUseFinder, buildResults } from '@/lib/coach-finder';
+import { canUseFinder, buildResults, fetchContactRows } from '@/lib/coach-finder';
 
 // GET /api/coach-finder?sport=&gender=&states=WA,OR&divisions=D1,D2
 //
@@ -15,7 +15,6 @@ import { canUseFinder, buildResults } from '@/lib/coach-finder';
 // free plan covered everything, and for them it does.
 
 export const maxDuration = 30;
-const PAGE = 1000; // PostgREST's per-request ceiling; larger limits are silently cut
 
 export async function GET(request) {
   const supabase = await createClient();
@@ -40,23 +39,8 @@ export async function GET(request) {
   const states = csv('states');
   const divisions = csv('divisions');
 
-  const rows = [];
-  let truncated = false;
-  for (let from = 0; from < 8 * PAGE; from += PAGE) {
-    let query = admin
-      .from('coach_contacts')
-      .select('school, state, assoc, sport, source_url, name, title, email, kind, rank, gender, checked_at')
-      .eq('sport', key)
-      .not('email', 'is', null)
-      .order('school')
-      .range(from, from + PAGE - 1);
-    if (states.length) query = query.in('state', states);
-    const { data, error } = await query;
-    if (error) return Response.json({ error: error.message }, { status: 500 });
-    rows.push(...(data || []));
-    if ((data || []).length < PAGE) break;
-    if (from + PAGE >= 8 * PAGE) truncated = true;
-  }
+  const { rows, truncated, error } = await fetchContactRows(admin, key, { states });
+  if (error) return Response.json({ error }, { status: 500 });
 
   const results = buildResults(rows, { gender, divisions, states });
   return Response.json(
