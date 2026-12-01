@@ -57,15 +57,21 @@ where id = '${user.id}';`}
 
   const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }] =
     await Promise.all([
-      admin.from('profiles').select('id, name, login_email, public_published, created_at, is_owner'),
-      admin.from('coaches').select('user_id'),
+      admin.from('profiles').select('id, name, login_email, public_published, created_at, is_owner, role'),
+      admin.from('coaches').select('user_id, status'),
       admin.from('subscriptions').select('user_id, plan, status, current_period_end, updated_at'),
       admin.from('outreach_sends').select('user_id, kind, sent_at, to_email'),
     ]);
 
   const coachCount = new Map();
+  // Anything past 'not_contacted' means they wrote to that coach, the same
+  // rule the app's own checklist uses.
+  const contactedCount = new Map();
   for (const c of coaches || []) {
     coachCount.set(c.user_id, (coachCount.get(c.user_id) || 0) + 1);
+    if (c.status && c.status !== 'not_contacted') {
+      contactedCount.set(c.user_id, (contactedCount.get(c.user_id) || 0) + 1);
+    }
   }
   const activeSub = new Map();
   for (const s of subs || []) if (s.status === 'active') activeSub.set(s.user_id, s);
@@ -95,7 +101,13 @@ where id = '${user.id}';`}
     .filter((p) => !activeSub.has(p.id))
     .map((p) => {
       const row = base(p, 'wall');
-      const { subject, body } = wallDraft({ firstName: p.name, coaches: row.coaches });
+      const { subject, body } = wallDraft({
+        firstName: p.name,
+        coaches: row.coaches,
+        contacted: contactedCount.get(p.id) || 0,
+        published: row.published,
+        role: p.role || '',
+      });
       return { ...row, kind: 'wall', subject, body, blocked: row.coaches >= FREE_COACH_LIMIT };
     })
     .sort((a, b) => b.coaches - a.coaches);
