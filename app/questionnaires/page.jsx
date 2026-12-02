@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ReadNext from '@/app/ReadNext';
+import TrackStrip from './TrackStrip';
 import { createClient } from '@supabase/supabase-js';
 import {
   REGION_NAMES,
@@ -78,6 +79,8 @@ export default async function QuestionnaireIndex() {
         system the coaching staff uses to keep its list.
       </p>
 
+      <TrackStrip />
+
       {/* By division, above the states: "d3 basketball questionnaires" is a
           search people actually make, and these pages need a link from
           somewhere other than the sitemap to be worth indexing. */}
@@ -123,7 +126,7 @@ export default async function QuestionnaireIndex() {
           Track what you&apos;ve sent
         </h2>
         <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 12, fontSize: 14 }}>
-          RecruitGrid keeps your answers in one place, remembers which schools you&apos;ve submitted to, and
+          RecruitGrid keeps your answers in one place, remembers which schools you&apos;ve submitted to and
           tracks every coach you contact, alongside a verified camp list. Free to start.
         </p>
         <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>

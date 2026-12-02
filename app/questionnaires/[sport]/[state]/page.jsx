@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import Link from 'next/link';
 import ReadNext from '@/app/ReadNext';
+import TrackStrip from '../../TrackStrip';
 import { permanentRedirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import LevelDirectory from './LevelDirectory';
@@ -188,6 +189,8 @@ export default async function StateSportQuestionnaires({ params }) {
         the recruiting system the coaching staff uses to keep its list.
       </p>
 
+      <TrackStrip />
+
       <div style={{ display: 'grid', gap: 0, borderTop: '1px solid var(--line)', marginBottom: 26 }}>
         {rows.map(([school, , level, gender, , url]) => (
           <div
@@ -228,7 +231,7 @@ export default async function StateSportQuestionnaires({ params }) {
         </h2>
         <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 12, fontSize: 14 }}>
           Filling out twenty questionnaires is easy to lose track of. RecruitGrid remembers which schools
-          you&apos;ve submitted to, stores your answers once so you can paste them into any form, and tracks
+          you&apos;ve submitted to, stores your answers once so you can paste them into any form and tracks
           every coach you contact. Free to start.
         </p>
         <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>

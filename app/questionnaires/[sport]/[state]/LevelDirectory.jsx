@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ReadNext from '@/app/ReadNext';
+import TrackStrip from '../../TrackStrip';
 import { REGION_NAMES, slugify, teamLabel } from '@/lib/questionnaire-directory';
 
 // /questionnaires/<level>/<sport> — every D3 basketball questionnaire, every
@@ -76,6 +77,10 @@ export default function LevelDirectory({ level, sport, sportSlug, rows, index })
         out is how a program adds an athlete to its recruiting database, and it is free.
       </p>
 
+      {/* Above "What D1 means", not below it: on a phone that paragraph
+          pushes the strip off the first screen. */}
+      <TrackStrip />
+
       <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 22 }}>
         <b>What {level.code === 'JUCO' ? 'junior college' : level.name} means:</b> {level.blurb}
       </p>
@@ -122,7 +127,7 @@ export default function LevelDirectory({ level, sport, sportSlug, rows, index })
         </h2>
         <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 12, fontSize: 14 }}>
           Sending twenty of these is easy to lose track of. RecruitGrid remembers which schools you&apos;ve
-          submitted to, stores your answers once so you can paste them into any form, and links each school to
+          submitted to, stores your answers once so you can paste them into any form and links each school to
           its coaching staff so you know who to email next. Free to start.
         </p>
         <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>
