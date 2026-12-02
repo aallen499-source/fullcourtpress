@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import SiteNav from "./SiteNav";
 import FirstTouch from "./FirstTouch";
+import StartFreeClicks from "./StartFreeClicks";
 
 const anton = Anton({
   variable: "--font-display",
@@ -95,6 +96,8 @@ export default function RootLayout({ children }) {
             probably adding a consent banner. This stores nothing that
             identifies a person. */}
         <Analytics />
+        {/* Which Start free button gets clicked, as an Analytics event. */}
+        <StartFreeClicks />
         {/* Where a visit came from (a tagged link, the site that linked here),
             kept in this browser's local storage and sent only if the visitor
             asks for a sign-in link. Still no cookie and still nothing that

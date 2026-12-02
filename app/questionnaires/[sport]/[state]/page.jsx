@@ -234,7 +234,7 @@ export default async function StateSportQuestionnaires({ params }) {
           you&apos;ve submitted to, stores your answers once so you can paste them into any form and tracks
           every coach you contact. Free to start.
         </p>
-        <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>
+        <Link className="btn gold" href="/app" data-track="bottom" style={{ textDecoration: 'none' }}>
           Start free →
         </Link>
       </div>

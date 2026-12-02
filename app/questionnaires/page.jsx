@@ -129,7 +129,7 @@ export default async function QuestionnaireIndex() {
           RecruitGrid keeps your answers in one place, remembers which schools you&apos;ve submitted to and
           tracks every coach you contact, alongside a verified camp list. Free to start.
         </p>
-        <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>
+        <Link className="btn gold" href="/app" data-track="bottom" style={{ textDecoration: 'none' }}>
           Start free →
         </Link>
       </div>

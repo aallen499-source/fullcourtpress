@@ -130,7 +130,7 @@ export default function LevelDirectory({ level, sport, sportSlug, rows, index })
           submitted to, stores your answers once so you can paste them into any form and links each school to
           its coaching staff so you know who to email next. Free to start.
         </p>
-        <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>
+        <Link className="btn gold" href="/app" data-track="bottom" style={{ textDecoration: 'none' }}>
           Start free →
         </Link>
       </div>
