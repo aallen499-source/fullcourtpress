@@ -10,6 +10,9 @@ import Link from 'next/link';
 // it. This puts one slim line above the list, where it is seen first. The
 // box at the bottom stays for anyone who reads to the end.
 //
+// Added to the single-school pages on 2026-12-04, which get more than half of
+// the Google clicks; there it sits under the lead and any dated school note.
+//
 // Same look as the Coach Finder strip on the roster (gold left edge, one
 // line, one button). Angela prefers a slim strip to a bigger panel.
 export default function TrackStrip() {

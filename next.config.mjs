@@ -25,6 +25,9 @@ const nextConfig = {
       },
       { source: '/guides', destination: '/resources', permanent: true },
       { source: '/guides/:slug', destination: '/resources/:slug', permanent: true },
+      // School pages merged on 2026-12-04 (lib/questionnaires.js, lib/school-aliases.js).
+      { source: '/questionnaires/school/virginia-polytechnic-institute-and-state-university', destination: '/questionnaires/school/virginia-tech', permanent: true },
+      { source: '/questionnaires/school/shippensburg-university', destination: '/questionnaires/school/shippensburg-university-of-pennsylvania', permanent: true },
     ];
   },
 };

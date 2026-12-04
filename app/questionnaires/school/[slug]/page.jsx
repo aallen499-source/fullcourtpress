@@ -7,6 +7,8 @@ import {
   REGION_NAMES, slugify, getAllQuestionnaires, schoolIndex, teamLabel,
 } from '@/lib/questionnaire-directory';
 import { staffDirectoryBySlug } from '@/lib/staff-directory';
+import { coachSlugForQuestionnairePage } from '@/lib/school-aliases';
+import TrackStrip from '../../TrackStrip';
 import { noPublicFormsFor, absenceOnlySchool } from '@/lib/no-public-form';
 import { formatDate } from '@/lib/camp-directory';
 import { schoolNoteFor } from '@/lib/school-notes';
@@ -126,7 +128,8 @@ export async function generateMetadata({ params }) {
 
 export default async function SchoolQuestionnaires({ params }) {
   const { slug } = await params;
-  const hasCoachPage = Boolean(staffDirectoryBySlug()[slug]);
+  const coachSlug = coachSlugForQuestionnairePage(slug);
+  const hasCoachPage = Boolean(staffDirectoryBySlug()[coachSlug]);
   const data = await load(slug);
   // A school page can disappear — every FieldLevel row was removed on
   // 2026-09-11, and Southern Maine Community College's page 404'd in Search
@@ -229,6 +232,13 @@ export default async function SchoolQuestionnaires({ params }) {
           </div>
         </div>
       )}
+
+      {/* The sign-up line, as on the state and division pages (2026-12-04).
+          Single-school pages get more than half of the clicks from Google
+          (273 of 502 in the 28 days to Dec 3) and had no sign-up prompt at
+          all. After the dated note, which belongs with the lead. Not on a
+          page with no forms: "Filling out a lot of these?" would be false. */}
+      {school.rows.length > 0 && <TrackStrip />}
 
       <div style={{ borderTop: '1px solid var(--line)', marginBottom: 26 }}>
         {school.rows.map(([, , level, gender, sport, url]) => (
@@ -378,7 +388,7 @@ export default async function SchoolQuestionnaires({ params }) {
           of 451 school pages linked to a 404 before this check. */}
       {hasCoachPage && (
         <p style={{ margin: '0 0 26px', lineHeight: 1.6 }}>
-          <Link href={`/coaches/${slug}`}>Find the coaching staff at this school →</Link>
+          <Link href={`/coaches/${coachSlug}`}>Find the coaching staff at this school →</Link>
         </p>
       )}
 

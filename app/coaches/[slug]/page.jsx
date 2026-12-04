@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import ReadNext from '@/app/ReadNext';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { staffDirectoryBySlug } from '@/lib/staff-directory';
+import { questionnaireSlugForCoachPage } from '@/lib/school-aliases';
 import { sectionsFor, hostOf } from '@/lib/coach-suggest';
 import {
   STATE_NAMES,
@@ -50,7 +51,7 @@ async function loadUncached(slug) {
 
   const supabase = publicClient();
   const all = await getAllQuestionnaires(supabase);
-  const entry = schoolIndex(all)[slug] || null;
+  const entry = schoolIndex(all)[questionnaireSlugForCoachPage(slug)] || null;
 
   // Camps this school is running, by name. Matching on the name is loose by
   // nature — the camp catalogue writes "Grand Canyon University" and the
@@ -242,7 +243,7 @@ export default async function CoachFinderPage({ params }) {
             ))}
           </div>
           <p style={{ marginBottom: 24 }}>
-            <Link href={`/questionnaires/school/${slug}`}>All {school.school} questionnaires →</Link>
+            <Link href={`/questionnaires/school/${questionnaireSlugForCoachPage(slug)}`}>All {school.school} questionnaires →</Link>
           </p>
         </>
       )}
