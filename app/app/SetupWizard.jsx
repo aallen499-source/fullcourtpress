@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 import { STATE_NAMES } from '@/lib/questionnaire-directory';
+import { genderOfText } from '@/lib/list-matches';
 
 // Three minutes from sign-in to coach-ready.
 //
@@ -29,7 +30,28 @@ const slugify = (s) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 60);
 
-export default function SetupWizard({ supabase, user, infoForm, film, alreadyPublished = false, publishedSlug = '', onProfileSaved, onFilmAdded, onCoachesAdded, onChooseCoach, onClose, onFinish }) {
+// The schools step (2026-12-03). It used to be "Your first three schools",
+// three boxes and a staff-page link under each, and the data showed what that
+// taught: of 13 families who built their list here, 10 never added a fourth
+// school, 8 of the 9 sitting at three had no coach address for any of them,
+// and the last screen's "open a staff page, add the coach's name and email"
+// was where they left. Families who skipped this and built on the Roster
+// reached 6 to 10 schools with addresses. So: no "three" finish line (rows
+// can be added up to the free plan's ten), and each school shows the coach
+// the free roster card would suggest (/api/coach-suggest), with its source
+// and date and a tick box, so the list can be written to the moment setup
+// ends. The last screen then offers the first email, to a realistic school.
+const fmtDate = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+};
+const hostOf = (url) => { try { return new URL(url).host.replace(/^www\./, ''); } catch { return ''; } };
+const MAX_SETUP_SCHOOLS = 10;
+// The first email is practice, so it goes to a realistic fit before the dream.
+const FIRST_EMAIL_ORDER = { target: 0, safety: 1, dream: 2 };
+
+export default function SetupWizard({ supabase, user, infoForm, film, alreadyPublished = false, publishedSlug = '', athleteGender = '', freeLimit = null, coachCount = 0, onProfileSaved, onFilmAdded, onCoachesAdded, onChooseCoach, onClose, onFinish, onGoRoster, onWriteFirst }) {
   const thisYear = new Date().getFullYear();
   const gradYears = Array.from({ length: 7 }, (_, i) => String(thisYear + i));
   const [step, setStep] = useState(0);
@@ -64,6 +86,45 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     { school: '', level: 'D2', tier: 'target' },
     { school: '', level: 'NAIA', tier: 'safety' },
   ]);
+  // Coach lookups for the schools step, keyed by "school|level" so editing a
+  // row asks again and an unchanged row is never asked twice. `declined`
+  // holds the rows whose suggestion was unticked.
+  const [lookups, setLookups] = useState({});
+  const asked = useRef(new Set());
+  const [declined, setDeclined] = useState({});
+  const [added, setAdded] = useState([]);
+  const gender = genderOfText(f.sport) || athleteGender || '';
+  const rowKey = (r) => `${r.school.trim()}|${r.level}`;
+  // Free accounts can hold ten schools; count the ones already on the roster.
+  const maxRows = freeLimit == null ? MAX_SETUP_SCHOOLS : Math.min(MAX_SETUP_SCHOOLS, Math.max(3, freeLimit - coachCount));
+
+  useEffect(() => {
+    if (step !== 5 || !f.sport) return undefined;
+    // Debounced: the school box is typed into, and a request per keystroke
+    // would be a request per letter of "Massachusetts".
+    const t = setTimeout(() => {
+      for (const r of schools) {
+        const name = r.school.trim();
+        const k = rowKey(r);
+        if (name.length < 3 || asked.current.has(k)) continue;
+        asked.current.add(k);
+        setLookups((m) => ({ ...m, [k]: { status: 'loading' } }));
+        const qs = new URLSearchParams({ school: name, level: r.level, sport: f.sport, gender });
+        fetch(`/api/coach-suggest?${qs}`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => setLookups((m) => ({ ...m, [k]: { status: data ? 'done' : 'error', data } })))
+          .catch(() => setLookups((m) => ({ ...m, [k]: { status: 'error' } })));
+      }
+    }, 450);
+    return () => clearTimeout(t);
+  }, [step, schools, f.sport, gender]);
+
+  const suggestionFor = (r) => {
+    const l = lookups[rowKey(r)];
+    return l?.status === 'done' && l.data?.best?.email ? l.data : null;
+  };
+  const setRow = (i, patch) => setSchools((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
   const set = (patch) => {
     setF((prev) => ({ ...prev, ...patch }));
     if (patch.name !== undefined && !slugTouched) setSlug(slugify(patch.name));
@@ -137,20 +198,30 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
         setPublishedHere(true);
       }
       if (step === 5 && action !== 'skip') {
-        const rows = schools
-          .filter((r) => r.school.trim().length >= 2)
-          .map((r) => ({
+        const picked = schools.filter((r) => r.school.trim().length >= 2);
+        const rows = picked.map((r) => {
+          const s = !declined[rowKey(r)] && suggestionFor(r);
+          return {
             user_id: user.id,
-            name: 'Coaching Staff',
+            name: s ? s.best.name : 'Coaching Staff',
+            email: s ? s.best.email : null,
             school: r.school.trim(),
             level: r.level,
             tier: r.tier,
             sport: f.sport,
             status: 'not_contacted',
-          }));
+          };
+        });
         if (rows.length) {
           const { data, error: err } = await supabase.from('coaches').insert(rows).select();
-          if (err) return setError("Couldn't add those schools: " + err.message);
+          if (err) {
+            // 42501 is the free plan's ten-school cap, in the insert policy.
+            if (err.code === '42501') return setError('The free plan holds ten schools. Remove a few here, or add the rest from your Roster after.');
+            return setError("Couldn't add those schools: " + err.message);
+          }
+          // Titles aren't stored on coaches, so carry them over for the last screen.
+          const titleOf = new Map(picked.map((r) => { const s = suggestionFor(r); return [`${r.school.trim()}|${s?.best?.email || ''}`, s?.best?.title || '']; }));
+          setAdded((data || []).map((c) => ({ ...c, title: titleOf.get(`${c.school}|${c.email || ''}`) || '' })));
           onCoachesAdded(data || []);
         }
       }
@@ -204,7 +275,7 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
             <p className="setup-lead">Five quick screens. When you finish you&apos;ll have:</p>
             <ul className="setup-list">
               <li><b>A recruiting profile page</b> with your film and details, ready to link in every email</li>
-              <li><b>Your first three schools</b>, each linked to its coaching staff</li>
+              <li><b>Your first schools</b>, with a coach&apos;s address filled in when we have one</li>
               <li><b>Alerts when a coach opens your profile</b>, so you know when to follow up</li>
             </ul>
             <p className="hint" style={{ marginTop: 10 }}>Everything saves as you go. After the first screen, you can skip any step.</p>
@@ -326,8 +397,8 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
 
         {step === 5 && (
           <>
-            <h3>Your first three schools</h3>
-            <p className="setup-lead">Start with two schools that feel like a realistic fit and one that&apos;s a sure thing. You can change them any time.</p>
+            <h3>Start your list of schools</h3>
+            <p className="setup-lead">Most families end up with 8 to 10: a couple of dream schools, several targets and a few sure things. Start with the ones you know. You can add more any time.</p>
             {quizLanes.length > 0 && (
               <div className="setup-quiz-lanes">
                 <b>From your quiz:</b>{' '}
@@ -340,52 +411,135 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
               </div>
             )}
             {schools.map((r, i) => {
-              const dir = r.school.trim().length >= 3 ? staffDirectoryFor(r.school, { level: r.level }) : '';
+              const name = r.school.trim();
+              const dir = name.length >= 3 ? staffDirectoryFor(r.school, { level: r.level }) : '';
+              const k = rowKey(r);
+              const l = lookups[k];
+              const s = suggestionFor(r);
+              const staffLink = (
+                <a className="staff-link" href={dir || staffSearchFor(r.school, f.sport)} target="_blank" rel="noopener noreferrer">
+                  {dir ? 'Coaching staff ↗' : 'Search for the coaching staff ↗'}
+                </a>
+              );
               return (
                 <div key={i} className="setup-school">
                   <input
                     autoFocus={i === 0}
                     value={r.school}
-                    onChange={(e) => setSchools((all) => all.map((x, j) => (j === i ? { ...x, school: e.target.value } : x)))}
-                    placeholder={['e.g. Western Oregon University', 'Another school', 'A sure thing'][i]}
+                    onChange={(e) => setRow(i, { school: e.target.value })}
+                    placeholder={['e.g. Western Oregon University', 'Another school', 'A sure thing'][i] || 'Another school'}
                   />
-                  <select value={r.level} onChange={(e) => setSchools((all) => all.map((x, j) => (j === i ? { ...x, level: e.target.value } : x)))}>
-                    {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
+                  <select value={r.level} onChange={(e) => setRow(i, { level: e.target.value })}>
+                    {LEVELS.map((lv) => <option key={lv} value={lv}>{lv}</option>)}
                   </select>
-                  <select value={r.tier} onChange={(e) => setSchools((all) => all.map((x, j) => (j === i ? { ...x, tier: e.target.value } : x)))}>
-                    {LANES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  <select value={r.tier} onChange={(e) => setRow(i, { tier: e.target.value })}>
+                    {LANES.map(([v, lb]) => <option key={v} value={v}>{lb}</option>)}
                   </select>
-                  {r.school.trim().length >= 3 && (
-                    <a className="staff-link setup-school-link" href={dir || staffSearchFor(r.school, f.sport)} target="_blank" rel="noopener noreferrer">
-                      {dir ? 'Coaching staff ↗' : 'Search for the coaching staff ↗'}
-                    </a>
+                  {name.length >= 3 && (
+                    s ? (
+                      <label className="setup-coach">
+                        <input type="checkbox" aria-label={`Use ${s.best.name}'s address`} checked={!declined[k]} onChange={(e) => setDeclined((d) => ({ ...d, [k]: !e.target.checked }))} />
+                        <span>
+                          {s.best.kind === 'staff' && <span className="setup-coach-src">Program contact: </span>}
+                          <b>{s.best.name}</b>{s.best.title ? `, ${s.best.title}` : ''}{' '}
+                          <span className="setup-coach-addr">{s.best.email}</span>
+                          <span className="setup-coach-src">
+                            {' '}· from <a className="staff-link" href={s.url} target="_blank" rel="noopener noreferrer">{hostOf(s.url)} ↗</a>
+                            {s.checkedAt ? `, checked ${fmtDate(s.checkedAt)}` : ''}
+                          </span>
+                        </span>
+                      </label>
+                    ) : l?.status === 'loading' ? (
+                      <div className="setup-coach-none">Looking up {name}&apos;s staff…</div>
+                    ) : l ? (
+                      <div className="setup-coach-none">No coach address on file yet. {staffLink}</div>
+                    ) : (
+                      <div className="setup-coach-none">{staffLink}</div>
+                    )
                   )}
                 </div>
               );
             })}
-            <p className="hint">Don&apos;t know the coach yet? That&apos;s fine. Each school is added now, and the link opens its staff page so you can fill in the coach&apos;s name and email after.</p>
-            {actions('Add schools & finish →', { skip: true })}
+            {schools.length < maxRows && (
+              <button
+                type="button"
+                className="setup-add-school"
+                onClick={() => setSchools((all) => [...all, { school: '', level: 'D2', tier: 'target' }])}
+              >
+                <b>+ Add another school</b>
+                {freeLimit != null && <span>{coachCount + schools.length} of {freeLimit} on the Free plan</span>}
+              </button>
+            )}
+            <p className="hint">We fill in a coach&apos;s address when the school&apos;s own staff page lists one, so you can write to them as soon as you finish. Untick any you&apos;d rather not use.</p>
+            {(() => {
+              const n = schools.filter((r) => r.school.trim().length >= 2).length;
+              return actions(n ? `Add ${n} school${n === 1 ? '' : 's'} & finish →` : 'Add schools & finish →', { skip: true });
+            })()}
           </>
         )}
 
-        {step === 6 && (
-          <>
-            <h3>You&apos;re coach-ready</h3>
-            <ul className="setup-list">
-              <li>
-                {publishedHere || alreadyPublished ? <>Your profile is <b>live at recruitgrid.app/{publishedHere ? slugify(slug) : publishedSlug}</b></> : <>Your details are saved. Publish your profile from <b>My Info</b> when you&apos;re ready</>}
-              </li>
-              <li>Your schools are on your <b>Roster</b></li>
-              <li>When a coach opens the profile link you send, you&apos;ll get an email</li>
-            </ul>
-            <p className="setup-lead" style={{ marginTop: 12 }}>
-              <b>Next:</b> open a school&apos;s staff page, add the coach&apos;s name and email, then use <b>✉ Write to coaches</b> to send your first emails.
-            </p>
-            <div className="modal-actions">
-              <button type="button" className="btn gold" onClick={onFinish}>Go to my roster →</button>
-            </div>
-          </>
-        )}
+        {step === 6 && (() => {
+          const live = publishedHere || alreadyPublished;
+          const withAddr = added.filter((c) => (c.email || '').trim());
+          const missing = added.filter((c) => !(c.email || '').trim());
+          // Only offer the first email once the profile is live: until then
+          // the {{profile_link}} in every template is blank.
+          const first = live && onWriteFirst
+            ? [...withAddr].sort((a, b) => (FIRST_EMAIL_ORDER[a.tier] ?? 3) - (FIRST_EMAIL_ORDER[b.tier] ?? 3))[0]
+            : null;
+          return (
+            <>
+              <h3>You&apos;re coach-ready</h3>
+              <ul className="setup-list">
+                <li>
+                  {live ? <>Your profile is <b>live at recruitgrid.app/{publishedHere ? slugify(slug) : publishedSlug}</b></> : <>Your details are saved. Publish your profile from <b>My Info</b> when you&apos;re ready</>}
+                </li>
+                {added.length ? (
+                  <li>
+                    <b>{added.length} school{added.length === 1 ? '' : 's'}</b> on your Roster
+                    {withAddr.length ? <>, <b>{withAddr.length === added.length ? (added.length === 1 ? 'with' : 'all with') : `${withAddr.length} with`} a coach&apos;s address</b></> : null}
+                  </li>
+                ) : (
+                  <li>Your schools are on your <b>Roster</b></li>
+                )}
+                <li>When a coach opens the profile link you send, you&apos;ll get an email</li>
+              </ul>
+              {first ? (
+                <>
+                  <div className="setup-first-email">
+                    <div className="setup-first-email-k">Your first email is ready</div>
+                    <div className="setup-first-email-to">
+                      To {first.name}{first.title ? `, ${first.title}` : ''} at {first.school}
+                    </div>
+                    <p>It&apos;s already written from your profile. Read it, change anything you like and press send. It takes about two minutes.</p>
+                  </div>
+                  {missing.length > 0 && (
+                    <p className="hint">
+                      {missing.length === 1
+                        ? <>{missing[0].school} has no coach address on file yet. Its staff page is linked on your Roster.</>
+                        : <>{missing.length} schools have no coach address on file yet. Their staff pages are linked on your Roster.</>}
+                    </p>
+                  )}
+                  <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
+                    <button type="button" className="btn ghost" onClick={onGoRoster || onFinish}>Go to my roster</button>
+                    <button type="button" className="btn gold" onClick={() => onWriteFirst(first.id)}>Write my first email →</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="setup-lead" style={{ marginTop: 12 }}>
+                    <b>Next:</b> {withAddr.length
+                      ? <>publish your profile from <b>My Info</b>, then use <b>✉ Write to coaches</b> to send your first emails.</>
+                      : <>open a school&apos;s staff page, add the coach&apos;s name and email, then use <b>✉ Write to coaches</b> to send your first emails.</>}
+                  </p>
+                  <div className="modal-actions">
+                    <button type="button" className="btn gold" onClick={onFinish}>Go to my roster →</button>
+                  </div>
+                </>
+              )}
+            </>
+          );
+        })()}
       </div>
     </div>
   );

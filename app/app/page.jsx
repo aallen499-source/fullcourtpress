@@ -5718,12 +5718,17 @@ export default function AppHome() {
           film={film}
           alreadyPublished={published}
           publishedSlug={publishSlug}
+          athleteGender={athleteGender}
+          freeLimit={isFreeTier ? FREE_COACH_LIMIT : null}
+          coachCount={coaches.length}
           onProfileSaved={applySetupProfile}
           onFilmAdded={(row) => setFilm((fs) => [row, ...fs])}
           onCoachesAdded={(rows) => setCoaches((cs) => [...rows, ...cs])}
           onChooseCoach={() => { closeSetup(); chooseRole('coach'); setActiveTab('myinfo'); }}
           onClose={closeSetup}
           onFinish={() => { closeSetup(); afterPublish(publishSlug); }}
+          onGoRoster={() => { closeSetup(); setActiveTab('roster'); }}
+          onWriteFirst={(coachId) => { closeSetup(); if (!writeToCoach(coachId, 't_intro')) afterPublish(publishSlug); }}
         />
       )}
 
