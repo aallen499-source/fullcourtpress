@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase-browser';
 import { touchForSignup } from '@/lib/first-touch';
+import { cleanCode, isCodeShaped, SIGN_IN_CODE_LENGTH } from '@/lib/sign-in-code';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -16,6 +17,11 @@ export default function SignIn() {
   // that is the difference between fixing a typo in one keystroke and
   // hunting for the field again.
   const [fixing, setFixing] = useState(false);
+  // The code from the same email, typed here instead of tapping the link.
+  // See lib/sign-in-code.js for why (added 2026-12-04).
+  const [code, setCode] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [codeError, setCodeError] = useState('');
 
   useEffect(() => {
     // "Get Started — Free" on the homepage sends brand-new visitors here
@@ -77,13 +83,40 @@ export default function SignIn() {
     else setSent(true);
   }
 
+  async function signInWithCode(e) {
+    e.preventDefault();
+    setCodeError('');
+    setChecking(true);
+    const next = new URLSearchParams(window.location.search).get('next') || '/app';
+    try {
+      const res = await fetch('/auth/code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), code, next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        // A full page load, not a client-side route change, so the app is
+        // rendered with the new session cookies the server just set.
+        window.location.assign(data.next || '/app');
+        return;
+      }
+      setCodeError(
+        data.error === 'too_many'
+          ? 'Too many tries. Wait a few minutes, or use the link in the email.'
+          : "That code didn't work. Check it against the newest email from us, or use the link in that email. A code works for about an hour."
+      );
+    } catch {
+      setCodeError("We couldn't check the code. Check your connection and try again, or use the link in the email.");
+    }
+    setChecking(false);
+  }
+
   if (sent) {
     return (
       <main className="auth-wrap">
         <h1>Check your email</h1>
-        <p>
-          We sent {isNewIntent ? 'a link to finish setting up your account' : 'a sign-in link'} to:
-        </p>
+        <p>We sent a {SIGN_IN_CODE_LENGTH}-digit code to:</p>
         {/* On its own line and big enough to actually read. It used to sit
             inline in the sentence above, where a wrong character is easy to
             slide past, and sliding past it is the whole failure, because
@@ -95,27 +128,46 @@ export default function SignIn() {
         }}>
           {email}
         </p>
-        <p>It expires in about an hour.</p>
-        {/* Two athletes lost accounts this way by 2026-11-03: they already had
-            working profiles and typed a shortened version of their own address
-            on a later visit, which silently created a second, empty account and
-            sent the link to an inbox they could not open. From their side the
-            product simply stopped working. Naming the consequence is the only
-            defence available, because the mistake is in the name part of the
-            address and no automatic check can tell josh@ from joshua@. */}
+        <form onSubmit={signInWithCode}>
+          <label htmlFor="code">Code from the email</label>
+          <input
+            id="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            value={code}
+            onChange={(e) => { setCode(cleanCode(e.target.value)); setCodeError(''); }}
+            style={{ letterSpacing: '0.35em', textAlign: 'center', fontSize: '1.35rem' }}
+          />
+          <button type="submit" disabled={checking || !isCodeShaped(code)}>
+            {checking ? 'Checking…' : 'Sign in'}
+          </button>
+        </form>
+        {codeError && <p role="alert" className="error">{codeError}</p>}
         <p className="muted">
-          Read it back before you wait. One wrong character and the link goes to an
-          inbox you can&apos;t open, and you end up with a second empty account
-          rather than the one you meant to use.
+          Reading your email on your phone? Type the code here. Or tap the link in
+          the same email. Either one works for about an hour.
         </p>
+        {/* Two athletes lost accounts by 2026-11-03 to a typo in their own
+            address: it silently created a second, empty account and sent the
+            email to an inbox they could not open. Shortened on 2026-12-04 when
+            the code box arrived, but kept, because a typo still sends the code
+            to the wrong inbox and no automatic check can tell josh@ from joshua@. */}
         <p className="muted">
-          Nothing yet? Check your spam folder. School email accounts sometimes block
-          outside mail, a personal address usually works better.
+          Read the address back. One wrong character and the code goes to an inbox
+          you can&apos;t open. Nothing yet? Check your spam folder. School email
+          accounts sometimes block outside mail, a personal address usually works
+          better.
         </p>
         {/* Keeps the address instead of wiping it. Correcting one character is
             the common case here; clearing the box forces a full retype, which
-            is how you make the same typo twice. */}
-        <button onClick={() => { setSent(false); setFixing(true); }}>
+            is how you make the same typo twice. Plain, not gold, since
+            2026-12-04: Sign in is the button this screen is for now. */}
+        <button
+          type="button"
+          onClick={() => { setSent(false); setFixing(true); setCode(''); setCodeError(''); }}
+          style={{ background: 'transparent', border: '1px solid var(--line)', fontWeight: 600 }}
+        >
           That&apos;s not right. Change it
         </button>
       </main>
