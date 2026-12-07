@@ -8,6 +8,18 @@ const nextConfig = {
     '/api/playbook/download': ['./private/playbook.pdf'],
   },
 
+  // Self-hosted fonts (app/fonts.css, 2026-12-07). Files in public/ are
+  // otherwise re-checked on every visit; these never change in place (a new
+  // version gets a new file name), so let browsers keep them for a year.
+  async headers() {
+    return [
+      {
+        source: '/fonts/:file*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
+
   // The resources section launched as /guides on 2026-09-15 and was renamed the
   // same day. Permanent redirects keep any link or crawl of the old address.
   async redirects() {

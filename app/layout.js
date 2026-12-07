@@ -1,28 +1,21 @@
-import { Anton, JetBrains_Mono, Inter } from "next/font/google";
 import Link from "next/link";
+import { preload } from "react-dom";
 import { Analytics } from "@vercel/analytics/next";
+import "./fonts.css";
 import "./globals.css";
 import SiteNav from "./SiteNav";
 import FirstTouch from "./FirstTouch";
 import StartFreeClicks from "./StartFreeClicks";
 
-const anton = Anton({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-mono-fcp",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
-
-const inter = Inter({
-  variable: "--font-body",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
+// Fonts are served from public/fonts since 2026-12-07 (see app/fonts.css):
+// next/font/google fetched them from Google on every build and that fetch
+// failed twice in one morning, stopping the deploy. Same files, same look.
+// The three latin files are the ones next/font used to preload.
+const PRELOAD_FONTS = [
+  "/fonts/inter-latin.woff2",
+  "/fonts/anton-latin.woff2",
+  "/fonts/jetbrains-mono-latin.woff2",
+];
 
 // metadataBase makes the relative og image resolve to an absolute URL, which
 // every scraper requires — a relative path silently yields no preview image.
@@ -64,11 +57,11 @@ export const viewport = {
 };
 
 export default function RootLayout({ children }) {
+  for (const href of PRELOAD_FONTS) {
+    preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
   return (
-    <html
-      lang="en"
-      className={`${anton.variable} ${jetbrainsMono.variable} ${inter.variable} h-full antialiased`}
-    >
+    <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
         <SiteNav />
         {children}
