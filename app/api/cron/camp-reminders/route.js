@@ -71,7 +71,7 @@ export async function GET(request) {
 
   const { data: profiles, error: pErr } = await admin
     .from('profiles')
-    .select('id, name, login_email, email_reminders, unsubscribe_token')
+    .select('id, name, role, login_email, email_reminders, unsubscribe_token')
     .in('id', [...new Set(userCamps.map((u) => u.user_id))]);
 
   if (pErr) {
@@ -105,6 +105,7 @@ export async function GET(request) {
 
     const unsubscribeUrl = `${SITE}/unsubscribe?t=${profile.unsubscribe_token}`;
     const { subject, html } = campReminderEmail({
+      parent: profile.role === 'parent',
       firstName: (profile.name || '').trim().split(/\s+/)[0] || '',
       camp,
       daysAway,

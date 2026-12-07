@@ -81,6 +81,7 @@ export async function GET(request) {
       continue;
     }
     const { subject, html } = setupNudgeEmail({
+      parent: p.role === 'parent',
       which,
       firstName: String(p.name || '').trim().split(/\s+/)[0] || '',
       unsubscribeUrl: `${SITE}/unsubscribe?t=${p.unsubscribe_token}&type=updates`,

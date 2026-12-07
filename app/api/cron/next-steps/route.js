@@ -45,7 +45,7 @@ export async function GET(request) {
   for (const [userId, steps] of byUser) {
     const { data: profile } = await admin
       .from('profiles')
-      .select('name, email_reminders, unsubscribe_token')
+      .select('name, role, email_reminders, unsubscribe_token')
       .eq('id', userId)
       .maybeSingle();
     const stamp = () =>
@@ -72,6 +72,7 @@ export async function GET(request) {
       };
     });
     const { subject, html } = nextStepEmail({
+      parent: profile?.role === 'parent',
       firstName: String(profile?.name || '').trim().split(/\s+/)[0] || '',
       steps: items,
       unsubscribeUrl: `https://recruitgrid.app/unsubscribe?t=${profile?.unsubscribe_token}`,

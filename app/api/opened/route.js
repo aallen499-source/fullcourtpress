@@ -117,6 +117,7 @@ export async function POST(request) {
           .sort()
           .pop();
         const { subject, html } = openAlertEmail({
+          parent: profile.role === 'parent',
           firstName: String(profile.name || '').trim().split(/\s+/)[0] || '',
           coachLabel: surname ? `Coach ${surname}` : 'A coach',
           school: coach.school || '',

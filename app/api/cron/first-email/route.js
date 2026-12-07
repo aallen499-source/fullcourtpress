@@ -163,6 +163,7 @@ export async function GET(request) {
 
     const which = p.first_email_nudge1_at ? 2 : 1;
     const { subject, html } = firstEmailNudge({
+      parent: p.role === 'parent',
       which,
       mode,
       firstName: String(p.name || '').trim().split(/\s+/)[0] || '',

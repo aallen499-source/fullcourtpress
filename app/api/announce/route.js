@@ -83,6 +83,7 @@ async function accountsWithSteps(admin, ids, emails) {
     const stats = addressStats(mine, contacts);
     const { subject, html } = addressesAnnouncementEmail({
       firstName: String(p.name || '').trim().split(/\s+/)[0] || '',
+      parent: p.role === 'parent',
       nextStep: addressNextStep(stats, fallback),
       unsubscribeUrl: `${SITE}/unsubscribe?t=${p.unsubscribe_token}&type=updates`,
     });

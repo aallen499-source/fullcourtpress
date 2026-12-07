@@ -113,6 +113,7 @@ export async function GET(request) {
     }
     const stats = statsFor(p.id, p.public_published);
     const { subject, html } = challengeEmail({
+      parent: p.role === 'parent',
       day,
       done: isDone(day, stats),
       firstName: String(p.name || '').trim().split(/\s+/)[0] || '',
