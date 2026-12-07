@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { preload } from "react-dom";
 import { Analytics } from "@vercel/analytics/next";
-import "./fonts.css";
+import "../public/fonts/fonts.css";
 import "./globals.css";
 import SiteNav from "./SiteNav";
 import FirstTouch from "./FirstTouch";
 import StartFreeClicks from "./StartFreeClicks";
 
-// Fonts are served from public/fonts since 2026-12-07 (see app/fonts.css):
+// Fonts are served from public/fonts since 2026-12-07 (see public/fonts/fonts.css):
 // next/font/google fetched them from Google on every build and that fetch
 // failed twice in one morning, stopping the deploy. Same files, same look.
 // The three latin files are the ones next/font used to preload.

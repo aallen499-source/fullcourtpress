@@ -8,13 +8,15 @@ const nextConfig = {
     '/api/playbook/download': ['./private/playbook.pdf'],
   },
 
-  // Self-hosted fonts (app/fonts.css, 2026-12-07). Files in public/ are
-  // otherwise re-checked on every visit; these never change in place (a new
-  // version gets a new file name), so let browsers keep them for a year.
+  // Self-hosted fonts (public/fonts/fonts.css, 2026-12-07). Files in public/
+  // are otherwise re-checked on every visit; the font files never change in
+  // place (a new version gets a new file name), so let browsers keep them for
+  // a year. Only the .woff2 files: fonts.css itself keeps the normal re-check
+  // so an edit reaches the home page, which links to it directly.
   async headers() {
     return [
       {
-        source: '/fonts/:file*',
+        source: '/fonts/:file(.+\\.woff2)',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
     ];
