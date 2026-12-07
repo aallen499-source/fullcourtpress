@@ -1,5 +1,7 @@
-/* The site's three fonts, served from public/fonts instead of fetched from
-   Google at build time.
+/* The site's three fonts, served from public/fonts instead of from Google.
+   One copy for the whole site: app/layout.js imports this file, and the home
+   page (public/recruitgrid-app.html, served raw by app/route.js) links to it
+   at /fonts/fonts.css.
 
    Why (2026-12-07): next/font/google downloads the fonts from Google during
    every Vercel build, and that download failed twice in one morning. Each
@@ -14,8 +16,13 @@
    needs are downloaded. Inter and JetBrains Mono are variable fonts, so every
    weight points at the same file. The "Fallback" faces are the size-matched
    Arial that next/font made, so text doesn't jump when the real font loads.
-   The latin files are preloaded in app/layout.js; next.config.mjs caches
-   /fonts for a year, so give a changed file a new name.
+   The latin files are preloaded in app/layout.js and in the home page's
+   <head>. next.config.mjs caches the .woff2 files for a year, so give a
+   changed font file a new name. This .css file is not cached that way, so
+   edits to it reach the home page straight away.
+
+   The home page switched from Google's stylesheet on 2026-12-07 too, so no
+   visitor's browser asks Google for fonts any more.
 
    Inter (Rasmus Andersson), Anton (Vernon Adams) and JetBrains Mono
    (JetBrains) are all under the SIL Open Font License 1.1. */
@@ -503,7 +510,8 @@
 }
 
 /* The names the rest of the CSS uses (globals.css). These used to be set by
-   next/font's classes on <html>. */
+   next/font's classes on <html>. The home page has its own names (--display,
+   --mono, --body) for the same three families. */
 :root {
   --font-display: "Anton", "Anton Fallback";
   --font-mono-fcp: "JetBrains Mono", "JetBrains Mono Fallback";
