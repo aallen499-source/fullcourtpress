@@ -28,6 +28,7 @@ import { normSchool } from '@/lib/roster-import';
 import { fieldsForSport, statLine, TRACK_PAIRS, sportKey } from '@/lib/stat-fields';
 import { getEmbedUrl, isUploadedVideoUrl, generateShareId } from '@/lib/video-embed';
 import { PLANS, STRIPE_LINKS } from '@/lib/plans';
+import { checkoutUrl, maskEmail } from '@/lib/checkout-link';
 import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } from '@/lib/monthly-checklist';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 
@@ -513,6 +514,9 @@ export default function AppHome() {
   const [parentEmailInput, setParentEmailInput] = useState('');
   const [parentBusy, setParentBusy] = useState('');
   const [parentMsg, setParentMsg] = useState({ text: '', error: false });
+  // Where "Send to my parent" (ten-school limit) went this visit. Earlier
+  // sends are on the auth user's app_metadata; see app/api/parent-upgrade.
+  const [parentPitchSentTo, setParentPitchSentTo] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [avatarStatus, setAvatarStatus] = useState('');
   // The photo being positioned in PhotoCropper: an object URL for a newly
@@ -1976,6 +1980,8 @@ export default function AppHome() {
     // The quiz answers have done their job once setup is closed; leaving them
     // would refill a later edit with stale numbers.
     try { localStorage.removeItem('rg-quiz'); } catch { /* nothing to clear */ }
+    // Same for "I'm a parent" from the questionnaire pages (app/signin).
+    try { localStorage.removeItem('rg-intent'); } catch { /* nothing to clear */ }
     try { localStorage.setItem(`rg-setup-seen-${user.id}`, '1'); } catch { /* no storage */ }
   }
 
@@ -2445,7 +2451,9 @@ export default function AppHome() {
       alert('No checkout link is set up yet for this plan.');
       return;
     }
-    window.open(`${link}?prefilled_email=${encodeURIComponent(user.email)}`, '_blank', 'noopener');
+    // The account id rides along (client_reference_id) so the payment lands
+    // here even if a different email is typed at checkout. See checkout-link.js.
+    window.open(checkoutUrl(link, user.id, user.email), '_blank', 'noopener');
   }
 
   // Close the account menu on any click outside it. Listening on the document
@@ -5648,6 +5656,9 @@ export default function AppHome() {
           onClose={() => setUpgradeReason(null)}
           onComparePlans={() => setCurrentTab('plans')}
           onCheckout={startCheckout}
+          parentEmail={profile?.parent_email || ''}
+          parentSentTo={parentPitchSentTo || maskEmail(user?.app_metadata?.rg_parent_pitch?.to?.slice(-1)[0])}
+          onParentSent={setParentPitchSentTo}
         />
       )}
 
@@ -5721,6 +5732,14 @@ export default function AppHome() {
           athleteGender={athleteGender}
           freeLimit={isFreeTier ? FREE_COACH_LIMIT : null}
           coachCount={coaches.length}
+          role={role || ''}
+          parentEmail={profile?.parent_email || ''}
+          onParentAdded={(email, confirmed) => setProfile((prev) => prev && {
+            ...prev,
+            parent_email: email,
+            parent_confirmed_email: confirmed ? email : null,
+            parent_invited_at: new Date().toISOString(),
+          })}
           onProfileSaved={applySetupProfile}
           onFilmAdded={(row) => setFilm((fs) => [row, ...fs])}
           onCoachesAdded={(rows) => setCoaches((cs) => [...rows, ...cs])}

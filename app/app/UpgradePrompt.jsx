@@ -13,10 +13,18 @@
 // Now it leads with bringing the list over, and the month-to-month price
 // comes first because this is the family the monthly plan was made for.
 //
+// 2026-12-07: at the ten-school limit the first thing offered is sending the
+// account to a parent (one email, app/api/parent-upgrade), because the
+// athletes reaching the limit are mostly 14 to 16 and none of them had paid.
+// The student's own buttons stay, all plain, and import moved into the plan
+// list so the box stays about the same size.
+//
 // Only what the plan genuinely gates goes in the list. Templates, camp
 // reminders and follow-up nudges are free for everyone, and the footnote
 // says so, because selling someone what they already have is the fastest
 // way to earn a refund and lose trust.
+
+import { useState } from 'react';
 
 const BOX = { border: '1px solid var(--line)', borderRadius: 10, padding: '14px 16px', marginBottom: 14 };
 
@@ -30,9 +38,41 @@ const BOX = { border: '1px solid var(--line)', borderRadius: 10, padding: '14px 
  * @param {() => void} props.onClose
  * @param {() => void} props.onComparePlans
  * @param {(planId: 'monthly'|'annual') => void} props.onCheckout
+ * @param {string} [props.parentEmail]   a linked parent, to fill the box in
+ * @param {string} [props.parentSentTo]  masked address it already went to
+ * @param {(masked: string) => void} [props.onParentSent]
  */
-export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, finder = null, onClose, onComparePlans, onCheckout }) {
-  const roster = reason === 'coaches' || reason === 'import';
+export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, finder = null, onClose, onComparePlans, onCheckout, parentEmail = '', parentSentTo = '', onParentSent }) {
+  const atWall = reason === 'coaches';
+  const roster = atWall || reason === 'import';
+  const [parentAddr, setParentAddr] = useState(parentEmail);
+  const [sending, setSending] = useState(false);
+  const [sentTo, setSentTo] = useState(parentSentTo);
+  const [sendError, setSendError] = useState('');
+
+  async function sendToParent(e) {
+    e.preventDefault();
+    setSendError('');
+    setSending(true);
+    try {
+      const res = await fetch('/api/parent-upgrade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: parentAddr.trim() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.ok) {
+        setSendError(body.error || "That didn't send. Try again.");
+        return;
+      }
+      setSentTo(body.sentTo || parentAddr.trim());
+      onParentSent?.(body.sentTo || '');
+    } catch {
+      setSendError("Couldn't reach RecruitGrid. Check the connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
   const isFinder = reason === 'finder';
   const finderReach = finder
     ? `${finder.atLeast ? 'over ' : ''}${finder.count.toLocaleString('en-US')} ${(finder.sport || '').toLowerCase()} programs`.replace(/ +/g, ' ')
@@ -57,24 +97,52 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
         <h3>{title}</h3>
         <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--sub)', margin: '0 0 16px' }}>{lead}</p>
 
-        {reason === 'coaches' && (
+        {atWall && (
           <div style={{ ...BOX, borderColor: 'var(--gold, #c9a227)', background: 'rgba(232,179,60,0.07)' }}>
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Bring your whole list over</div>
-            <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--sub)' }}>
-              Keeping schools in a spreadsheet or another app already? Paste the list or upload a CSV and every
-              school lands on your roster at once. Nothing to retype.
-            </div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Does a parent pay for things like this?</div>
+            {sentTo ? (
+              <div role="status" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
+                Sent to <b>{sentTo}</b>. Nothing changes until they upgrade, and your {freeLimit} schools stay as they are.
+              </div>
+            ) : (
+              <>
+                <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--sub)', marginBottom: 10 }}>
+                  We&apos;ll send them what you&apos;ve built so far and what the Athlete plan adds. They can upgrade
+                  your account from the email. Nothing changes until they do.
+                </div>
+                <form onSubmit={sendToParent} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    type="email"
+                    required
+                    aria-label="Parent's email"
+                    placeholder="parent@email.com"
+                    value={parentAddr}
+                    onChange={(e) => { setParentAddr(e.target.value); setSendError(''); }}
+                    style={{
+                      flex: '1 1 14rem', minWidth: 0, padding: '0.5625rem 0.625rem', border: '1px solid var(--line)',
+                      borderRadius: '0.25rem', fontFamily: 'var(--font-body), sans-serif', fontSize: '0.875rem',
+                      background: '#fff', color: 'var(--ink)',
+                    }}
+                  />
+                  <button type="submit" className="btn gold" disabled={sending || !parentAddr.trim()}>
+                    {sending ? 'Sending…' : 'Send to my parent'}
+                  </button>
+                </form>
+                {sendError && <p role="alert" className="error" style={{ margin: '8px 0 0', fontSize: 13 }}>{sendError}</p>}
+              </>
+            )}
           </div>
         )}
 
         <div style={BOX}>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>The Athlete plan {roster || isFinder ? 'also ' : ''}adds</div>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>The Athlete plan {(roster && !atWall) || isFinder ? 'also ' : ''}adds</div>
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.8, color: 'var(--sub)' }}>
             <li>Unlimited coaches and film uploads</li>
+            {atWall && <li><b>Spreadsheet import:</b> bring a list you keep somewhere else</li>}
             {!isFinder && <li><b>Coach Finder:</b> every coach in your sport, by state and division, with addresses</li>}
             <li><b>The full verified camp list:</b> every camp all season, not just the next {campWindowDays} days</li>
             {!roster && <li>Spreadsheet import for your roster</li>}
-            <li>Shareable single-clip film links</li>
+            {!atWall && <li>Shareable single-clip film links</li>}
           </ul>
           <div style={{ fontSize: 12.5, color: 'var(--sub)', marginTop: 10 }}>
             Your email templates, camp reminders and follow-up nudges stay free on every plan.
@@ -83,8 +151,17 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
         </div>
 
         <p style={{ fontSize: 13.5, lineHeight: 1.6, margin: '0 0 6px' }}>
-          <b>$12 a month</b>, cancel any time. Or <b>$79 for the year</b>, which saves $65 and costs less than a
-          single camp registration.{' '}
+          {atWall ? (
+            <>
+              {/* {' '} on purpose: see the SWC note on spaces after a tag. */}
+              <b>Paying yourself?</b>{' '}<b>$12 a month</b>, cancel any time. Or <b>$79 for the year</b>, which saves $65.
+            </>
+          ) : (
+            <>
+              <b>$12 a month</b>, cancel any time. Or <b>$79 for the year</b>, which saves $65 and costs less than a
+              single camp registration.
+            </>
+          )}{' '}
           <button
             type="button"
             onClick={() => { onClose(); onComparePlans(); }}
@@ -97,7 +174,9 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
         <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
           <button type="button" className="btn ghost" onClick={onClose}>Not now</button>
           <button type="button" className="btn ghost" onClick={() => checkout('annual')}>$79 a year</button>
-          <button type="button" className="btn gold" onClick={() => checkout('monthly')}>Start for $12 a month</button>
+          <button type="button" className={atWall ? 'btn ghost' : 'btn gold'} onClick={() => checkout('monthly')}>
+            {atWall ? '$12 a month' : 'Start for $12 a month'}
+          </button>
         </div>
       </div>
     </div>

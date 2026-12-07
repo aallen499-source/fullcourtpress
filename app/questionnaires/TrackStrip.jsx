@@ -15,6 +15,10 @@ import Link from 'next/link';
 //
 // Same look as the Coach Finder strip on the roster (gold left edge, one
 // line, one button). Angela prefers a slim strip to a bigger panel.
+//
+// "I'm a parent" (2026-12-07) opens the same sign-up with the parent choice
+// already picked on the first setup screen (SetupWizard). Counted as a
+// Start free click with spot "parent" (app/StartFreeClicks.jsx).
 export default function TrackStrip() {
   return (
     <div className="finder-strip" style={{ marginBottom: 22 }}>
@@ -26,6 +30,13 @@ export default function TrackStrip() {
         you&apos;ve sent.
       </div>
       <div className="finder-strip-actions">
+        <Link
+          href="/app?intent=parent"
+          data-track="parent"
+          style={{ fontSize: '0.8125rem', color: 'var(--ink)', textDecoration: 'underline', whiteSpace: 'nowrap' }}
+        >
+          I&apos;m a parent
+        </Link>
         <Link className="btn gold small" href="/app" style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}>
           Start free →
         </Link>

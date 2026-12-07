@@ -17,6 +17,16 @@ import { genderOfText } from '@/lib/list-matches';
 // Every step saves as it goes, so closing halfway loses nothing, and every
 // step past the first can be skipped. The full My Info form is still there
 // for everything else.
+//
+// Parents (2026-12-07). Every account had been set up as an athlete, and 1 of
+// about 65 had ever added a parent, though the parent is usually who pays.
+// So the first screen asks who is setting it up. A parent gets the same
+// account worded about their athlete, saved with role 'parent' (it behaves
+// exactly like 'athlete'; every check in the app is for 'coach'), which also
+// lets the signup counts tell parents apart. A sixth screen after the schools
+// offers the Sunday parent update: an athlete adds a parent's address, a
+// parent gets it at their own, already confirmed because they signed in with
+// it (app/api/parent-updates).
 
 const SPORTS = ['Basketball', 'Baseball', 'Football', 'Soccer', 'Softball', 'Tennis', 'Track & Field', 'Volleyball'];
 const LEVELS = ['D1', 'D2', 'D3', 'NAIA', 'JUCO'];
@@ -51,7 +61,7 @@ const MAX_SETUP_SCHOOLS = 10;
 // The first email is practice, so it goes to a realistic fit before the dream.
 const FIRST_EMAIL_ORDER = { target: 0, safety: 1, dream: 2 };
 
-export default function SetupWizard({ supabase, user, infoForm, film, alreadyPublished = false, publishedSlug = '', athleteGender = '', freeLimit = null, coachCount = 0, onProfileSaved, onFilmAdded, onCoachesAdded, onChooseCoach, onClose, onFinish, onGoRoster, onWriteFirst }) {
+export default function SetupWizard({ supabase, user, infoForm, film, alreadyPublished = false, publishedSlug = '', athleteGender = '', freeLimit = null, coachCount = 0, role = '', parentEmail = '', onParentAdded, onProfileSaved, onFilmAdded, onCoachesAdded, onChooseCoach, onClose, onFinish, onGoRoster, onWriteFirst }) {
   const thisYear = new Date().getFullYear();
   const gradYears = Array.from({ length: 7 }, (_, i) => String(thisYear + i));
   const [step, setStep] = useState(0);
@@ -64,6 +74,22 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     try { return JSON.parse(localStorage.getItem('rg-quiz') || '{}') || {}; } catch { return {}; }
   });
   const quizProfile = quiz.profile || {};
+  // Who is setting this up. Known ahead when they said so already: the
+  // questionnaire pages' "I'm a parent" link (?intent=parent, kept through
+  // sign-up in localStorage and on the new account), the quiz's first
+  // question, or an earlier pass through this setup.
+  const [who, setWho] = useState(() => {
+    let intent = '';
+    try { intent = new URLSearchParams(window.location.search).get('intent') || localStorage.getItem('rg-intent') || ''; } catch { /* no storage */ }
+    if (role === 'parent' || intent === 'parent' || user?.user_metadata?.rg_intent === 'parent' || quiz.answers?.who === 'parent') return 'parent';
+    if (role === 'athlete' || quiz.answers?.who === 'athlete') return 'athlete';
+    return '';
+  });
+  const isParent = who === 'parent';
+  // null until typed in, so the box can start from the right address for
+  // whichever choice was made on the first screen.
+  const [parentAddr, setParentAddr] = useState(null);
+  const [parentResult, setParentResult] = useState(null);
   const quizLanes = Array.isArray(quiz.lanes) ? quiz.lanes : [];
   const [f, setF] = useState({
     name: infoForm.name || '',
@@ -130,12 +156,17 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     if (patch.name !== undefined && !slugTouched) setSlug(slugify(patch.name));
   };
   const hasFilm = film.length > 0 || filmSaved;
-  const STEPS = 5;
+  const STEPS = 6;
+  // The athlete, as a parent's screens name them.
+  const first = f.name.trim().split(/\s+/)[0] || '';
+  const athletes = first ? `${first}'s` : "your athlete's";
+  const Athletes = first ? `${first}'s` : "Your athlete's";
+  const parentValue = parentAddr ?? (parentEmail || (isParent ? user?.email || '' : ''));
 
   async function saveProfile(extra = {}) {
     const row = {
       id: user.id,
-      role: 'athlete',
+      role: isParent ? 'parent' : 'athlete',
       name: f.name.trim(),
       grad_year: f.gradYear,
       sport: f.sport,
@@ -159,7 +190,7 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     try {
       if (step === 1) {
         if (!f.name.trim() || !f.gradYear || !f.sport) {
-          setError('Add your name, graduation year and sport to keep going.');
+          setError(isParent ? "Add your athlete's name, graduation year and sport to keep going." : 'Add your name, graduation year and sport to keep going.');
           return;
         }
         const err = await saveProfile();
@@ -225,6 +256,21 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
           onCoachesAdded(data || []);
         }
       }
+      if (step === 6 && action !== 'skip') {
+        const email = parentValue.trim().toLowerCase();
+        if (email && email !== String(parentEmail || '').toLowerCase()) {
+          const res = await fetch('/api/parent-updates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email }),
+          }).catch(() => null);
+          const body = res ? await res.json().catch(() => ({})) : {};
+          if (!res?.ok) return setError(body.error || "Couldn't save that address. Try again, or skip and add it later under Account.");
+          const confirmed = body.status === 'confirmed';
+          onParentAdded?.(email, confirmed);
+          setParentResult({ email, confirmed });
+        }
+      }
       setStep((n) => n + 1);
     } finally {
       setBusy(false);
@@ -244,14 +290,14 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     </div>
   );
 
-  const actions = (primary, { skip = false, primaryDisabled = false } = {}) => (
+  const actions = (primary, { skip = false, skipLabel = 'Skip for now', primaryDisabled = false } = {}) => (
     <>
       {error && <p className="setup-error">{error}</p>}
       <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
         <button type="button" className="btn ghost" onClick={back} disabled={busy}>Back</button>
         {skip && (
           <button type="button" className="btn ghost" onClick={() => next('skip')} disabled={busy}>
-            Skip for now
+            {skipLabel}
           </button>
         )}
         <button type="button" className="btn gold" onClick={() => next()} disabled={busy || primaryDisabled}>
@@ -272,16 +318,28 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
         {step === 0 && (
           <>
             <h3>Get coach-ready in 3 minutes</h3>
-            <p className="setup-lead">Five quick screens. When you finish you&apos;ll have:</p>
-            <ul className="setup-list">
-              <li><b>A recruiting profile page</b> with your film and details, ready to link in every email</li>
-              <li><b>Your first schools</b>, with a coach&apos;s address filled in when we have one</li>
-              <li><b>Alerts when a coach opens your profile</b>, so you know when to follow up</li>
-            </ul>
-            <p className="hint" style={{ marginTop: 10 }}>Everything saves as you go. After the first screen, you can skip any step.</p>
+            <p className="setup-lead"><b>Who&apos;s setting this up?</b></p>
+            <button type="button" className={`setup-choice${who === 'athlete' ? ' on' : ''}`} aria-pressed={who === 'athlete'} onClick={() => { setWho('athlete'); setError(''); }}>
+              <b>I&apos;m the athlete</b>
+              <span>Your profile, your schools, your emails to coaches</span>
+            </button>
+            <button type="button" className={`setup-choice${isParent ? ' on' : ''}`} aria-pressed={isParent} onClick={() => { setWho('parent'); setError(''); }}>
+              <b>I&apos;m a parent, setting this up for my athlete</b>
+              <span>Same account, worded for you. Your athlete can still send the emails.</span>
+            </button>
+            <p className="hint" style={{ marginTop: 10 }}>Everything saves as you go. After the next screen, you can skip any step.</p>
+            {error && <p className="setup-error">{error}</p>}
             <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
               <button type="button" className="btn ghost" onClick={onClose}>Look around first</button>
-              <button type="button" className="btn gold" onClick={() => setStep(1)}>Let&apos;s go →</button>
+              {/* Not disabled until a choice is made: a disabled gold button
+                  looks the same as a live one here, so it just seems broken. */}
+              <button
+                type="button"
+                className="btn gold"
+                onClick={() => { if (who) { setError(''); setStep(1); } else setError('Pick one first: the athlete or a parent.'); }}
+              >
+                Let&apos;s go →
+              </button>
             </div>
             <button type="button" className="setup-link" onClick={onChooseCoach}>
               I&apos;m a club or team coach, not an athlete
@@ -291,9 +349,9 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
 
         {step === 1 && (
           <>
-            <h3>Who you are</h3>
+            <h3>{isParent ? 'About your athlete' : 'Who you are'}</h3>
             <div className="field">
-              <label>Your full name</label>
+              <label>{isParent ? "Your athlete's full name" : 'Your full name'}</label>
               <input autoFocus value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="First and last name" />
             </div>
             <div className="field-row">
@@ -313,6 +371,11 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                 </select>
               </div>
             </div>
+            {isParent && (
+              <p className="hint">
+                {`Coaches like hearing from the athlete. You can set everything up here and have ${first || 'your athlete'} send the emails, or send them yourself.`}
+              </p>
+            )}
             {actions('Next →')}
           </>
         )}
@@ -357,7 +420,7 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
 
         {step === 3 && (
           <>
-            <h3>Your film</h3>
+            <h3>{isParent ? `${Athletes} film` : 'Your film'}</h3>
             {film.length > 0 ? (
               <p className="setup-lead">You already have film saved. Nice. Add another link, or keep going.</p>
             ) : (
@@ -374,30 +437,30 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
 
         {step === 4 && (
           <>
-            <h3>Your profile</h3>
-            <p className="setup-lead">This is roughly what a coach sees when they open your link.</p>
+            <h3>{isParent ? `${Athletes} profile` : 'Your profile'}</h3>
+            <p className="setup-lead">{isParent ? `This is roughly what a coach sees when they open ${athletes} link.` : 'This is roughly what a coach sees when they open your link.'}</p>
             <div className="setup-preview">
-              <div className="setup-preview-name">{f.name || 'Your name'}</div>
+              <div className="setup-preview-name">{f.name || (isParent ? "Your athlete's name" : 'Your name')}</div>
               <div className="setup-preview-vitals">{[f.sport, vitals].filter(Boolean).join(' · ') || 'Sport · Class · Position · Height'}</div>
               {schoolLine && <div className="setup-preview-line">{schoolLine}</div>}
               {f.gpa && <div className="setup-preview-line">{f.gpa} GPA</div>}
               <div className="setup-preview-line">{hasFilm ? '▶ Film' : 'No film yet. You can add it later'}</div>
             </div>
             <div className="field" style={{ marginTop: 14 }}>
-              <label>Your profile&apos;s web address</label>
+              <label>{isParent ? `${Athletes} profile web address` : "Your profile's web address"}</label>
               <div className="setup-slug">
                 <span>recruitgrid.app/</span>
                 <input value={slug} onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }} />
               </div>
             </div>
             <p className="hint">It&apos;s hidden from Google. Only people you send the link to will see it. You can take it down any time.</p>
-            {actions('Publish my profile →', { skip: true })}
+            {actions(isParent ? `Publish ${athletes} profile →` : 'Publish my profile →', { skip: true })}
           </>
         )}
 
         {step === 5 && (
           <>
-            <h3>Start your list of schools</h3>
+            <h3>{isParent ? `Start ${athletes} list of schools` : 'Start your list of schools'}</h3>
             <p className="setup-lead">Most families end up with 8 to 10: a couple of dream schools, several targets and a few sure things. Start with the ones you know. You can add more any time.</p>
             {quizLanes.length > 0 && (
               <div className="setup-quiz-lanes">
@@ -478,40 +541,94 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
           </>
         )}
 
-        {step === 6 && (() => {
+        {step === 6 && (
+          isParent ? (
+            <>
+              <h3>Your Sunday update</h3>
+              <p className="setup-lead">
+                {`Every Sunday we'll email you how ${first ? `${first}'s` : 'the'} week went: coaches written to, who opened ${athletes} profile and what's next.`}
+              </p>
+              <div className="field">
+                <label htmlFor="setup-parent-email">Send it to</label>
+                <input id="setup-parent-email" type="email" autoComplete="email" value={parentValue} onChange={(e) => setParentAddr(e.target.value)} />
+              </div>
+              <p className="hint">Already filled in with the address you signed up with. Change it if you like.</p>
+              {actions('Finish →', { skip: true, skipLabel: 'No thanks' })}
+            </>
+          ) : (
+            <>
+              <h3>Who helps with your recruiting?</h3>
+              <p className="setup-lead">
+                Add a parent and they&apos;ll get a short email every Sunday about how it&apos;s going. They confirm once
+                and can stop any time.
+              </p>
+              <div className="setup-sunday">
+                <div className="setup-first-email-k">What they get on Sunday (an example)</div>
+                <div>
+                  <b>{first ? `${first}'s` : 'Your'} week:</b> wrote to 3 coaches · 1 opened {first ? `${first}'s` : 'your'} profile · 2 questionnaires sent
+                </div>
+                <div>
+                  <b>Next:</b> follow up with {added.find((c) => c.tier === 'target')?.school || added[0]?.school || 'a target school'} on Thursday
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="setup-parent-email">Parent&apos;s email</label>
+                <input id="setup-parent-email" type="email" autoComplete="off" placeholder="parent@email.com" value={parentValue} onChange={(e) => setParentAddr(e.target.value)} />
+              </div>
+              {actions(parentValue.trim() ? 'Add and finish →' : 'Finish →', { skip: true })}
+            </>
+          )
+        )}
+
+        {step === 7 && (() => {
           const live = publishedHere || alreadyPublished;
           const withAddr = added.filter((c) => (c.email || '').trim());
           const missing = added.filter((c) => !(c.email || '').trim());
           // Only offer the first email once the profile is live: until then
           // the {{profile_link}} in every template is blank.
-          const first = live && onWriteFirst
+          const firstSchool = live && onWriteFirst
             ? [...withAddr].sort((a, b) => (FIRST_EMAIL_ORDER[a.tier] ?? 3) - (FIRST_EMAIL_ORDER[b.tier] ?? 3))[0]
             : null;
           return (
             <>
-              <h3>You&apos;re coach-ready</h3>
+              <h3>{isParent ? `${first || 'Your athlete'} is coach-ready` : "You're coach-ready"}</h3>
               <ul className="setup-list">
                 <li>
-                  {live ? <>Your profile is <b>live at recruitgrid.app/{publishedHere ? slugify(slug) : publishedSlug}</b></> : <>Your details are saved. Publish your profile from <b>My Info</b> when you&apos;re ready</>}
+                  {live
+                    ? <>{isParent ? `${Athletes} profile` : 'Your profile'} is <b>live at recruitgrid.app/{publishedHere ? slugify(slug) : publishedSlug}</b></>
+                    : isParent
+                      ? <>The details are saved. Publish the profile from <b>My Info</b> when you&apos;re ready</>
+                      : <>Your details are saved. Publish your profile from <b>My Info</b> when you&apos;re ready</>}
                 </li>
                 {added.length ? (
                   <li>
-                    <b>{added.length} school{added.length === 1 ? '' : 's'}</b> on your Roster
+                    <b>{added.length} school{added.length === 1 ? '' : 's'}</b> on {isParent ? 'the' : 'your'} Roster
                     {withAddr.length ? <>, <b>{withAddr.length === added.length ? (added.length === 1 ? 'with' : 'all with') : `${withAddr.length} with`} a coach&apos;s address</b></> : null}
                   </li>
                 ) : (
-                  <li>Your schools are on your <b>Roster</b></li>
+                  <li>{isParent ? 'The schools are on the' : 'Your schools are on your'} <b>Roster</b></li>
                 )}
                 <li>When a coach opens the profile link you send, you&apos;ll get an email</li>
+                {parentResult && (
+                  <li>
+                    {parentResult.confirmed
+                      ? <>The Sunday update goes to <b>{parentResult.email}</b></>
+                      : <><b>{parentResult.email}</b> gets one email to confirm the Sunday update</>}
+                  </li>
+                )}
               </ul>
-              {first ? (
+              {firstSchool ? (
                 <>
                   <div className="setup-first-email">
-                    <div className="setup-first-email-k">Your first email is ready</div>
+                    <div className="setup-first-email-k">{isParent ? 'The first email is ready' : 'Your first email is ready'}</div>
                     <div className="setup-first-email-to">
-                      To {first.name}{first.title ? `, ${first.title}` : ''} at {first.school}
+                      To {firstSchool.name}{firstSchool.title ? `, ${firstSchool.title}` : ''} at {firstSchool.school}
                     </div>
-                    <p>It&apos;s already written from your profile. Read it, change anything you like and press send. It takes about two minutes.</p>
+                    <p>
+                      {isParent
+                        ? `It's already written from ${athletes} profile. Read it, change anything you like and press send, or hand it to ${first || 'your athlete'} to send.`
+                        : "It's already written from your profile. Read it, change anything you like and press send. It takes about two minutes."}
+                    </p>
                   </div>
                   {missing.length > 0 && (
                     <p className="hint">
@@ -522,7 +639,7 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                   )}
                   <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
                     <button type="button" className="btn ghost" onClick={onGoRoster || onFinish}>Go to my roster</button>
-                    <button type="button" className="btn gold" onClick={() => onWriteFirst(first.id)}>Write my first email →</button>
+                    <button type="button" className="btn gold" onClick={() => onWriteFirst(firstSchool.id)}>{isParent ? 'Write the first email →' : 'Write my first email →'}</button>
                   </div>
                 </>
               ) : (

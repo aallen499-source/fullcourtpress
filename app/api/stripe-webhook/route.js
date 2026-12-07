@@ -1,6 +1,8 @@
 import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { subscriptionConfirmationEmail } from '@/lib/emails/subscription-confirmation';
+import { parentPaidEmail } from '@/lib/emails/parent-upgrade';
+import { isAccountId } from '@/lib/parent-upgrade';
 
 // Stripe requires the raw request body for signature verification, so this
 // route must not run through any body-parsing middleware.
@@ -60,6 +62,68 @@ async function findUserByEmail(supabaseAdmin, email) {
   if (error) throw new Error(`Looking up account for ${email} failed: ${error.message}`);
   if (!data) throw new Error(`No RecruitGrid account found with login_email = ${email}`);
   return data;
+}
+
+// The account a checkout belongs to. client_reference_id first: checkout
+// links from the app and from the parent email (/upgrade) carry the account
+// id, because a parent pays with their own email, which matches no login
+// (added 2026-12-07). Older links and anything bought without one still match
+// on the login email, exactly as before.
+async function findCheckoutAccount(supabaseAdmin, session, email) {
+  const ref = session.client_reference_id;
+  if (isAccountId(ref)) {
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, name, login_email')
+      .eq('id', ref.toLowerCase())
+      .maybeSingle();
+    if (error) throw new Error(`Looking up account ${ref} failed: ${error.message}`);
+    if (data) return data;
+    console.error(`Stripe webhook: client_reference_id ${ref} matches no account, trying the email`);
+  }
+  return findUserByEmail(supabaseAdmin, email);
+}
+
+// Subscription events carry only the Stripe customer. checkout.session.completed
+// stores that customer on the account's subscriptions row, so look there
+// first; a parent's customer email matches no login. Falls back to the email.
+// Returns null instead of throwing only when the caller says a miss is fine.
+async function findSubscriptionAccount(supabaseAdmin, customerId, email, { allowMissing = false } = {}) {
+  if (customerId) {
+    const { data, error } = await supabaseAdmin
+      .from('subscriptions')
+      .select('user_id')
+      .eq('stripe_customer_id', customerId)
+      .limit(2);
+    if (error) throw new Error(`Looking up customer ${customerId} failed: ${error.message}`);
+    if (data?.length === 1) return { id: data[0].user_id };
+  }
+  try {
+    return await findUserByEmail(supabaseAdmin, email);
+  } catch (err) {
+    if (allowMissing) return null;
+    throw err;
+  }
+}
+
+// To whoever paid, when that isn't the account holder. Never throws, for the
+// same reason as sendConfirmationEmail below.
+async function sendPayerNote({ to, profile, planName }) {
+  if (!process.env.RESEND_API_KEY || !to) return;
+  try {
+    const { subject, html } = parentPaidEmail({
+      firstName: (profile.name || '').trim().split(/\s+/)[0] || '',
+      planName,
+    });
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'RecruitGrid <notifications@recruitgrid.app>', reply_to: 'info@recruitgrid.app', to, subject, html }),
+    });
+    if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+  } catch (err) {
+    console.error('Stripe webhook: payer note failed:', err);
+  }
 }
 
 // Sent once, at the moment of purchase — not on renewals or status changes,
@@ -194,7 +258,7 @@ export async function POST(request) {
           break;
         }
 
-        const profile = await findUserByEmail(supabaseAdmin, email);
+        const profile = await findCheckoutAccount(supabaseAdmin, full, email);
         const userId = profile.id;
         const planName = full.line_items?.data?.[0]?.price?.product?.name || 'Paid';
 
@@ -223,6 +287,11 @@ export async function POST(request) {
         }
 
         await sendConfirmationEmail({ profile, planName, currentPeriodEnd });
+        // A parent who paid for the athlete's account gets a short note of
+        // their own; the receipt above is written to the account holder.
+        if (email && profile.login_email && email.toLowerCase() !== profile.login_email.toLowerCase()) {
+          await sendPayerNote({ to: email, profile, planName });
+        }
         break;
       }
 
@@ -232,7 +301,18 @@ export async function POST(request) {
         const sub = event.data.object;
         const customer = await stripe.customers.retrieve(sub.customer);
         const email = customer.email;
-        const { id: userId } = await findUserByEmail(supabaseAdmin, email);
+        // 'created' can arrive before checkout.session.completed has stored
+        // the customer. For a parent's payment nothing matches yet, and
+        // checkout.session.completed writes the same row anyway, so a miss on
+        // 'created' is skipped instead of failed and retried for days.
+        const account = await findSubscriptionAccount(supabaseAdmin, sub.customer, email, {
+          allowMissing: event.type === 'customer.subscription.created',
+        });
+        if (!account) {
+          console.log(`Stripe webhook: ${event.type} for ${sub.customer} skipped, no account yet`);
+          break;
+        }
+        const userId = account.id;
         const planName = sub.items?.data?.[0]?.price?.nickname || undefined;
 
         await upsertSubscription(supabaseAdmin, {

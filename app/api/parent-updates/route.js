@@ -63,6 +63,20 @@ export async function POST(request) {
 
   // A new address gets a new code, so links sent to an old address stop working.
   const token = p?.parent_email === email && p.parent_token ? p.parent_token : randomBytes(12).toString('hex');
+
+  // The address this account signs in with was proven by the sign-in itself,
+  // so it needs no confirmation email. This is the parent who set the account
+  // up for their athlete (SetupWizard, added 2026-12-07) asking for the update
+  // at their own address.
+  if (email === String(user.email || '').trim().toLowerCase()) {
+    const now = new Date().toISOString();
+    const { error: ownErr } = await admin
+      .from('profiles')
+      .update({ parent_email: email, parent_token: token, parent_invited_at: now, parent_confirmed_email: email, parent_confirmed_at: now })
+      .eq('id', user.id);
+    if (ownErr) return Response.json({ error: ownErr.message }, { status: 500 });
+    return Response.json({ ok: true, status: 'confirmed' });
+  }
   const { error: writeErr } = await admin
     .from('profiles')
     .update({

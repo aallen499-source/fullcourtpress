@@ -9,6 +9,10 @@ export default function SignIn() {
   const [email, setEmail] = useState('');
   const [prefilled, setPrefilled] = useState(false);
   const [isNewIntent, setIsNewIntent] = useState(false);
+  // "I'm a parent" on the questionnaire pages (added 2026-12-07). Kept in
+  // localStorage for the setup screens in this browser, and sent with the
+  // sign-up so the new account carries it to whichever browser opens the link.
+  const [isParent, setIsParent] = useState(false);
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -28,9 +32,13 @@ export default function SignIn() {
     // with ?intent=new (only when they have no local data yet), so this
     // page can read as sign-up rather than a login-only screen for them.
     const params = new URLSearchParams(window.location.search);
-    if (params.get('intent') === 'new') {
+    if (params.get('intent') === 'new' || params.get('intent') === 'parent') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsNewIntent(true);
+    }
+    if (params.get('intent') === 'parent') {
+      setIsParent(true);
+      try { localStorage.setItem('rg-intent', 'parent'); } catch { /* no storage */ }
     }
     // The callback redirects here with ?error=link_invalid when a link can't
     // be verified. Without surfacing it, someone lands on a blank form with
@@ -74,7 +82,9 @@ export default function SignIn() {
         // First-time email creates the account — signup and signin are one flow,
         // so there's no separate "register" step to explain.
         shouldCreateUser: true,
-        ...(touch ? { data: { rg_touch: touch } } : {}),
+        ...(touch || isParent
+          ? { data: { ...(touch ? { rg_touch: touch } : {}), ...(isParent ? { rg_intent: 'parent' } : {}) } }
+          : {}),
       }
     });
 
@@ -180,6 +190,8 @@ export default function SignIn() {
       <p className="muted">
         {fixing
           ? 'Check it character by character, especially the part before the @. If you have signed in before, it has to be the same address you used then, or you will land in a new empty account.'
+          : isParent
+          ? "Use your own email. No password: we'll send you a link that creates the account, then you'll set up your athlete's profile."
           : isNewIntent
           ? "One email, no password. We'll send you a link that creates your account and takes you straight into the app."
           : prefilled
@@ -209,7 +221,9 @@ export default function SignIn() {
       {error && <p role="alert" className="error">{error}</p>}
 
       <p className="muted small">
-        {isNewIntent
+        {isParent
+          ? 'The setup screens are worded for you, and your athlete can still send the emails to coaches.'
+          : isNewIntent
           ? "If you're under 18, let a parent or guardian know you're signing up."
           : "First time here? Entering your email creates your account. If you're under 18, let a parent or guardian know you're signing up."}
       </p>
