@@ -30,7 +30,7 @@ export async function POST(request) {
     .from('profiles').select('id, is_owner').eq('id', user.id).maybeSingle();
   if (!me?.is_owner) return Response.json({ error: 'Not allowed.' }, { status: 403 });
 
-  const { userId, kind, subject, body, again } = await request.json().catch(() => ({}));
+  const { userId, kind, subject, body, again, noteId } = await request.json().catch(() => ({}));
   if (!userId || !subject?.trim() || !body?.trim()) {
     return Response.json({ error: 'Missing recipient, subject or message.' }, { status: 400 });
   }
@@ -83,6 +83,15 @@ export async function POST(request) {
     body,
     sent_by: me.id,
   });
+
+  // A list check draft (lib/list-notes.js) leaves the queue once it is sent.
+  // The edited text she actually sent is the one in outreach_sends.
+  if (kind === 'list' && noteId) {
+    await admin
+      .from('list_notes')
+      .update({ status: 'sent', decided_at: new Date().toISOString() })
+      .eq('id', noteId).eq('user_id', userId);
+  }
 
   // The email has already gone at this point, so this is not an error: it is a
   // warning that the duplicate-send guard is blind for this person. Swallowing

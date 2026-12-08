@@ -14,6 +14,7 @@ const fmt = (d) =>
     : '';
 
 function Card({ person, limit }) {
+  const [skipped, setSkipped] = useState(false);
   const [subject, setSubject] = useState(person.subject);
   const [body, setBody] = useState(person.body);
   // Two-step send. The first click arms it and shows the address, the second
@@ -34,7 +35,7 @@ function Card({ person, limit }) {
       const res = await fetch('/api/outreach', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: person.id, kind: person.kind, subject, body, again }),
+        body: JSON.stringify({ userId: person.id, kind: person.kind, subject, body, again, noteId: person.noteId }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.status === 409) {
@@ -59,6 +60,28 @@ function Card({ person, limit }) {
     }
   }
 
+  // A list check draft set aside. It is kept in list_notes as 'skipped', and
+  // that athlete can come up again in 45 days.
+  async function skip() {
+    setNote('');
+    const res = await fetch('/api/outreach/list-notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'skip', id: person.noteId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return setNote(json.error || `Failed (${res.status}).`);
+    setSkipped(true);
+  }
+
+  if (skipped) {
+    return (
+      <div className={styles.card}>
+        <span className={styles.meta}>Skipped {person.name || person.email}. They can come up again in 45 days.</span>
+      </div>
+    );
+  }
+
   return (
     <div className={`${styles.card}${person.blocked ? ' ' + styles.urgent : ''}`}>
       <div className={styles.head}>
@@ -79,6 +102,19 @@ function Card({ person, limit }) {
           {person.renews && <span className={styles.pill}>renews {fmt(person.renews)}</span>}
         </div>
       </div>
+
+      {person.kind === 'list' && (
+        <div className={styles.found}>
+          {person.who && <div className={styles.foundWho}>{person.who}</div>}
+          {person.schools && <div className={styles.foundList}>List: {person.schools}</div>}
+          <ul className={styles.foundItems}>
+            {person.found.map((f) => <li key={f}>{f}</li>)}
+          </ul>
+          {person.warnings.length > 0 && (
+            <div className={styles.foundWarn}>Check before sending: {person.warnings.join(' ')}</div>
+          )}
+        </div>
+      )}
 
       <label className={styles.label}>Subject</label>
       <input className={styles.input} value={subject} onChange={(e) => setSubject(e.target.value)} />
@@ -117,6 +153,9 @@ function Card({ person, limit }) {
             >
               Copy
             </button>
+            {person.kind === 'list' && (
+              <button className={styles.ghost} onClick={skip}>Skip</button>
+            )}
           </>
         )}
         {note && state !== 'sent' && <span className={styles.note}>{note}</span>}
@@ -141,17 +180,79 @@ function Section({ title, blurb, people, limit, empty }) {
   );
 }
 
-export default function OutreachClient({ wall, stalled, gift = [], limit }) {
+// The morning list check (lib/list-notes.js). Drafted by Claude from the
+// account's own data; she reads, edits and sends, or skips.
+function ListSection({ people, ready, limit }) {
+  const [state, setState] = useState('idle');
+  const [note, setNote] = useState('');
+
+  async function draftMore() {
+    setState('working');
+    setNote('This takes about half a minute.');
+    try {
+      const res = await fetch('/api/outreach/list-notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'draft' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setState('idle');
+        return setNote(json.error || `Failed (${res.status}).`);
+      }
+      const failed = json.failed?.length ? ` ${json.failed.length} didn't work: ${json.failed.map((f) => f.error).join('; ')}` : '';
+      setNote(json.drafted ? `Drafted ${json.drafted}. Reloading...${failed}` : `Nobody new is ready for a note today.${failed}`);
+      if (json.drafted) window.location.reload();
+      else setState('idle');
+    } catch (e) {
+      setState('idle');
+      setNote(e.message || 'Could not reach the server.');
+    }
+  }
+
+  const waiting = people.filter((p) => !p.sentAt).length;
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.h2}>
+        List check <span className={styles.count}>{waiting}</span>
+      </h2>
+      <p className={styles.blurb}>
+        Each morning this looks at athletes whose lists have stopped moving and drafts a note
+        about what would help most: a wrong contact, missing questionnaires, all D1 or too few
+        schools. The box on each card shows what the note is based on. Edit anything, then send
+        or skip.
+      </p>
+      {!ready ? (
+        <p className={styles.empty}>Waiting on the list_notes table (supabase/78-list-notes.sql).</p>
+      ) : (
+        <>
+          {people.length === 0 && <p className={styles.empty}>No drafts waiting.</p>}
+          {people.map((p) => <Card key={p.noteId} person={p} limit={limit} />)}
+          <div className={styles.actions}>
+            <button className={styles.ghost} onClick={draftMore} disabled={state === 'working'}>
+              {state === 'working' ? 'Drafting...' : 'Draft notes now'}
+            </button>
+            {note && <span className={styles.note}>{note}</span>}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function OutreachClient({ list = [], listReady = false, wall, stalled, gift = [], limit }) {
   return (
     <main className={styles.wrap}>
       <div className={styles.inner}>
         <Link className={styles.back} href="/app">← Back to RecruitGrid</Link>
         <h1 className={styles.title}>Outreach</h1>
         <p className={styles.lede}>
-          Two lists the database can find on its own: families who have done the work and hit a
-          wall, and people who paid and never started. Both drafts are editable. Nothing goes
-          out until you press send twice.
+          People the database finds on its own: athletes whose lists have stalled, families who
+          have done the work and hit a wall and people who paid and never started. Every draft is
+          editable. Nothing goes out until you press send twice.
         </p>
+
+        <ListSection people={list} ready={listReady} limit={limit} />
 
         {gift.length > 0 && (
           <Section

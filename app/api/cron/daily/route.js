@@ -119,5 +119,24 @@ export async function GET(request) {
     console.error(`[cron/daily] heartbeat not recorded: ${err?.message || err}`);
   }
 
+  // The morning list check (lib/list-notes.js, added 2026-12-08) runs as its
+  // own request, after everything above and the heartbeat, so a slow Claude
+  // call can never hold up the emails or make this job look dead. It only
+  // drafts notes for /outreach; nothing is sent. The wait is capped: if this
+  // function is stopped first, that request carries on by itself.
+  try {
+    const origin = process.env.VERCEL_ENV === 'production' ? 'https://recruitgrid.app' : new URL(request.url).origin;
+    const listNotes = await Promise.race([
+      fetch(`${origin}/api/cron/list-notes`, {
+        headers: { authorization: request.headers.get('authorization') || '' },
+      }).then(async (r) => `status ${r.status} ${JSON.stringify(await r.json().catch(() => null))}`),
+      new Promise((resolve) => setTimeout(() => resolve('still running'), 50000)),
+    ]);
+    console.log(`[cron/daily] listNotes: ${listNotes}`);
+    results.listNotes = listNotes;
+  } catch (err) {
+    console.error(`[cron/daily] listNotes not started: ${err?.message || err}`);
+  }
+
   return Response.json({ ran: new Date().toISOString(), results });
 }

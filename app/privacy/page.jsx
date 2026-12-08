@@ -12,7 +12,7 @@ export default function PrivacyPage() {
           to the current date on every page load, so the policy always claimed
           to have been updated today and there was no way to show when the terms
           actually changed. Bump this by hand when the text below changes. */}
-      <p className="muted small" style={{ marginBottom: '1.5rem' }}>Last updated: November 10, 2026</p>
+      <p className="muted small" style={{ marginBottom: '1.5rem' }}>Last updated: December 8, 2026</p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', fontSize: '0.9375rem', lineHeight: 1.6 }}>
         <p>
@@ -77,6 +77,7 @@ export default function PrivacyPage() {
             <li><b>Vercel:</b> hosts the website itself</li>
             <li><b>Resend:</b> sends the sign-in link emails</li>
             <li><b>Stripe:</b> processes payments for paid plans; we never see or store your card details ourselves</li>
+            <li><b>Anthropic:</b> its AI model, Claude, helps us draft personal notes with advice about your list of schools. It sees your first name, sport, class year, home state, position, height, weight, GPA, intended major and the schools on your list. It never sees your email address, phone number or last name, and Anthropic doesn&apos;t train its models on it</li>
           </ul>
           <p style={{ marginTop: '0.5rem' }}>
             We don&apos;t sell your data, and we don&apos;t share it with recruiting agencies, advertisers, or anyone

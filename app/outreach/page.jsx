@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { wallDraft, stalledDraft, FREE_COACH_LIMIT } from '@/lib/outreach';
 import OutreachClient from './OutreachClient';
 import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
+import { describeFacts } from '@/lib/list-check';
 
 export const metadata = { title: 'Outreach', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,11 @@ export const dynamic = 'force-dynamic';
 // 8 rather than 10 on purpose: catching somebody two coaches short means the
 // email is a heads-up instead of an apology for a wall they already hit.
 const WALL_MIN = 8;
+
+/** ISO time n days ago. Kept out of the component: the lint rule bans Date.now() during render. */
+function daysAgo(n) {
+  return new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+}
 
 export default async function OutreachPage() {
   const supabase = await createClient();
@@ -56,12 +62,20 @@ where id = '${user.id}';`}
     );
   }
 
-  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }] =
+  const recent = daysAgo(3);
+  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }] =
     await Promise.all([
       admin.from('profiles').select('id, name, login_email, public_published, created_at, is_owner, role'),
       admin.from('coaches').select('user_id, status'),
       admin.from('subscriptions').select('user_id, plan, status, current_period_end, updated_at'),
       admin.from('outreach_sends').select('user_id, kind, sent_at, to_email'),
+      // Drafts from the morning list check (lib/list-notes.js), plus the ones
+      // sent in the last few days so a sent card doesn't just vanish. Null,
+      // not an error, until supabase/78-list-notes.sql has been run.
+      admin.from('list_notes')
+        .select('id, user_id, created_at, status, decided_at, subject, body, facts, warnings')
+        .or(`status.eq.draft,and(status.eq.sent,decided_at.gte."${recent}")`)
+        .order('created_at', { ascending: false }),
     ]);
 
   const coachCount = new Map();
@@ -169,5 +183,40 @@ where id = '${user.id}';`}
     .filter(Boolean)
     .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0) || b.coaches - a.coaches);
 
-  return <OutreachClient wall={wall} stalled={stalled} gift={gift} limit={FREE_COACH_LIMIT} />;
+  // Drafted each morning by the list check. Her edits happen on the card; what
+  // she actually sends is logged in outreach_sends like every other note.
+  const byIdAll = new Map((profiles || []).map((p) => [p.id, p]));
+  const list = (listNotes || [])
+    .map((n) => {
+      const p = byIdAll.get(n.user_id);
+      if (!p) return null;
+      const row = base(p, 'list');
+      const { who, list: schools, found } = describeFacts(n.facts);
+      return {
+        ...row,
+        kind: 'list',
+        noteId: n.id,
+        subject: n.subject,
+        body: n.body,
+        sentAt: n.status === 'sent' ? n.decided_at : null,
+        who,
+        schools,
+        found,
+        warnings: n.warnings || [],
+        drafted: n.created_at,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0));
+
+  return (
+    <OutreachClient
+      list={list}
+      listReady={!!listNotes}
+      wall={wall}
+      stalled={stalled}
+      gift={gift}
+      limit={FREE_COACH_LIMIT}
+    />
+  );
 }
