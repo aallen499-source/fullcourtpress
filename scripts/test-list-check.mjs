@@ -177,6 +177,15 @@ const unsigned = cleanNote({ subject: 'Hi', body: 'Hi,\n\nEmail one coach this w
 ok('the sign-off is added when missing', unsigned.body.endsWith('\n\nAngela\nRecruitGrid'));
 const salesy = cleanNote({ subject: 'Hi', body: 'Upgrade at https://recruitgrid.app for $79.', suggested_schools: [] }, facts);
 ok('links and money are flagged', salesy.warnings.some((w) => /link/.test(w)) && salesy.warnings.some((w) => /money/.test(w)));
+const counted = cleanNote({ subject: 'Nicholas, your list and three next steps', body: 'Hi Nicholas,\n\nEmail TCU.\n\nAngela\nRecruitGrid', suggested_schools: [] }, facts);
+ok('a subject that counts steps is flagged', counted.warnings.some((w) => /counts steps/.test(w)));
+const uncounted = cleanNote({ subject: 'Nicholas, your list and a few next steps', body: 'Hi Nicholas,\n\nEmail TCU.\n\nAngela\nRecruitGrid', suggested_schools: [] }, facts);
+ok('"a few next steps" is not flagged', uncounted.warnings.length === 0, uncounted.warnings);
+const d1Line = 'Hi Matthew,\n\nMost college players compete outside D1, so look at D3 too.\n\nAngela\nRecruitGrid';
+const mixed = cleanNote({ subject: 'Your list', body: d1Line, suggested_schools: [] }, { ...facts, list: [{ level: 'NAIA' }, { level: 'D2' }, { level: 'D2' }] });
+ok('"outside D1" is flagged when the list is not all D1', mixed.warnings.some((w) => /outside D1/.test(w)));
+const allD1 = cleanNote({ subject: 'Your list', body: d1Line, suggested_schools: [] }, { ...facts, list: [{ level: 'D1' }, { level: 'D1' }] });
+ok('"outside D1" is fine when every school is D1', allD1.warnings.length === 0, allD1.warnings);
 
 console.log('list note: the Claude call (fake client)');
 let sentReq = null;
