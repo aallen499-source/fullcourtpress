@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { wallDraft, stalledDraft, FREE_COACH_LIMIT } from '@/lib/outreach';
 import OutreachClient from './OutreachClient';
+import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
 
 export const metadata = { title: 'Outreach', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -74,7 +75,11 @@ where id = '${user.id}';`}
     }
   }
   const activeSub = new Map();
-  for (const s of subs || []) if (s.status === 'active') activeSub.set(s.user_id, s);
+  // Paying now: an ended Season Pass or a gift is not a paying customer.
+  for (const s of subs || []) if (hasPaidPlan(s)) activeSub.set(s.user_id, s);
+  // On a two-week gift right now: not at the wall while it lasts.
+  const giftSubs = (subs || []).filter((s) => isGiftPlan(s.plan) && hasPaidAccess(s));
+  const onGift = new Set(giftSubs.map((s) => s.user_id));
 
   const lastSent = new Map();
   for (const s of sent || []) {
@@ -98,7 +103,7 @@ where id = '${user.id}';`}
   const wall = (profiles || [])
     .filter((p) => !p.is_owner)
     .filter((p) => (coachCount.get(p.id) || 0) >= WALL_MIN)
-    .filter((p) => !activeSub.has(p.id))
+    .filter((p) => !activeSub.has(p.id) && !onGift.has(p.id))
     .map((p) => {
       const row = base(p, 'wall');
       const { subject, body } = wallDraft({
@@ -129,5 +134,40 @@ where id = '${user.id}';`}
     })
     .sort((a, b) => new Date(a.renews || 0) - new Date(b.renews || 0));
 
-  return <OutreachClient wall={wall} stalled={stalled} limit={FREE_COACH_LIMIT} />;
+  // Has a two-week gift of the full plan (scripts/grant-gift.mjs). The note
+  // Angela wrote for each family is saved on the account when the gift is
+  // given, so it is here ready to send. A gift given without one gets a short
+  // plain draft instead.
+  const giftMeta = new Map(
+    await Promise.all(
+      giftSubs.map(async (s) => {
+        const { data } = await admin.auth.admin.getUserById(s.user_id);
+        return [s.user_id, data?.user?.app_metadata?.rg_gift || null];
+      })
+    )
+  );
+  const byId = new Map((profiles || []).map((p) => [p.id, p]));
+  const gift = giftSubs
+    .map((s) => {
+      const p = byId.get(s.user_id);
+      if (!p) return null;
+      const row = base(p, 'gift');
+      const saved = giftMeta.get(s.user_id)?.note;
+      const first = String(p.name || '').trim().split(/\s+/)[0];
+      const ends = new Date(s.current_period_end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' });
+      return {
+        ...row,
+        kind: 'gift',
+        subject: saved?.subject || 'Two weeks of the full plan, on me',
+        body:
+          saved?.body ||
+          `Hi${first ? ` ${first}` : ''},\n\nI'm Angela, and I built RecruitGrid. As a thank-you for using it, I've turned on the full Athlete plan for you for the next two weeks. There's no card and nothing to cancel. After two weeks it switches back to the free plan on its own, and you keep everything you've added.\n\nThanks for giving it a go. It means a lot.\n\nAngela\nRecruitGrid\n`,
+        plan: `Gift, ends ${ends}`,
+        renews: null,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0) || b.coaches - a.coaches);
+
+  return <OutreachClient wall={wall} stalled={stalled} gift={gift} limit={FREE_COACH_LIMIT} />;
 }

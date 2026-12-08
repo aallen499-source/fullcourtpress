@@ -1,4 +1,7 @@
 import { createAdminClient } from '@/lib/supabase-admin';
+import { isGiftPlan, GIFT_REMINDER_DAYS } from '@/lib/plan-access';
+import { giftEndingEmail } from '@/lib/emails/gift-ending';
+import { upgradeToken } from '@/lib/parent-upgrade';
 
 // Vercel Cron calls this on a schedule (see vercel.json) with an
 // Authorization header matching CRON_SECRET, so nobody else can trigger it.
@@ -82,12 +85,27 @@ export async function GET(request) {
   const results = [];
   for (const sub of subs || []) {
     try {
-      const { data: profile } = await admin.from('profiles').select('login_email').eq('id', sub.user_id).maybeSingle();
+      // A two-week gift gets its heads-up closer to the end (lib/plan-access.js);
+      // a week's notice would arrive halfway through it.
+      const gift = isGiftPlan(sub.plan);
+      if (gift && new Date(sub.current_period_end) - now > GIFT_REMINDER_DAYS * 24 * 60 * 60 * 1000) continue;
+      const { data: profile } = await admin.from('profiles').select('login_email, name, role, created_at').eq('id', sub.user_id).maybeSingle();
       if (!profile?.login_email) {
         results.push({ user_id: sub.user_id, skipped: 'no login_email on file' });
         continue;
       }
-      const { subject, html } = emailFor(sub.plan, sub.current_period_end);
+      const { subject, html } = gift
+        ? giftEndingEmail({
+            firstName: String(profile.name || '').trim().split(/\s+/)[0],
+            parent: profile.role === 'parent',
+            endsOn: sub.current_period_end,
+            upgradeUrl: `https://recruitgrid.app/upgrade?t=${upgradeToken(sub.user_id)}`,
+            // Accounts made before Nov 11 2026 keep Coach Finder free (GRANDFATHER_BEFORE
+            // in lib/coach-finder.js, not imported here because it pulls in the
+            // whole college list).
+            keepsFinder: Date.parse(profile.created_at) < Date.parse('2026-11-11T00:00:00Z'),
+          })
+        : emailFor(sub.plan, sub.current_period_end);
       await sendReminderEmail(profile.login_email, subject, html);
       await admin.from('subscriptions').update({ reminder_sent_at: new Date().toISOString() }).eq('user_id', sub.user_id);
       results.push({ user_id: sub.user_id, sent: true });

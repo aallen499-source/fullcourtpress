@@ -204,6 +204,14 @@ async function deliverPlaybook({ email, name }) {
 }
 
 async function upsertSubscription(supabaseAdmin, { userId, plan, status, currentPeriodEnd, stripeCustomerId }) {
+  // reminder_sent_at marks "the heads-up before this end date went out". A new
+  // end date (a renewal, or a purchase after a two-week gift whose reminder
+  // already went) needs its own heads-up, so it is cleared when the date
+  // moves. Read first rather than always clearing: Stripe sends several
+  // updates inside one period, and each would otherwise re-send the reminder.
+  const { data: before } = await supabaseAdmin
+    .from('subscriptions').select('current_period_end').eq('user_id', userId).maybeSingle();
+  const sameEnd = before && Date.parse(before.current_period_end) === Date.parse(currentPeriodEnd);
   const { error } = await supabaseAdmin.from('subscriptions').upsert(
     {
       user_id: userId,
@@ -212,6 +220,7 @@ async function upsertSubscription(supabaseAdmin, { userId, plan, status, current
       current_period_end: currentPeriodEnd,
       stripe_customer_id: stripeCustomerId,
       updated_at: new Date().toISOString(),
+      ...(sameEnd ? {} : { reminder_sent_at: null }),
     },
     { onConflict: 'user_id' }
   );

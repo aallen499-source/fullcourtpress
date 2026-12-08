@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { tallySources } from '@/lib/first-touch';
+import { hasPaidAccess, hasPaidPlan, isGiftPlan } from '@/lib/plan-access';
 
 // One daily email covering how the product is doing and anything waiting on
 // Angela. This replaces the standalone pending-submissions job — two separate
@@ -165,15 +166,22 @@ export async function GET(request) {
       cameFrom = '';
     }
 
-    // Plan mix. Anyone without an active subscription row is on Free.
+    // Plan mix. Anyone without a current plan is on Free. Since 2026-12-07 a
+    // plan past its fixed end no longer counts (an ended Season Pass row still
+    // says 'active'), and two-week gifts are listed but never counted as
+    // paying (lib/plan-access.js).
     const { data: subs, error: subErr } = await admin
       .from('subscriptions')
-      .select('plan, status')
+      .select('plan, status, current_period_end')
       .eq('status', 'active');
     if (subErr) throw new Error(`subscriptions: ${subErr.message}`);
+    const current = (subs || []).filter((s) => hasPaidAccess(s));
     const planMix = {};
-    for (const s of subs || []) planMix[s.plan || 'unknown'] = (planMix[s.plan || 'unknown'] || 0) + 1;
-    const paid = (subs || []).length;
+    for (const s of current) {
+      const label = isGiftPlan(s.plan) ? `${s.plan} (no payment)` : s.plan || 'unknown';
+      planMix[label] = (planMix[label] || 0) + 1;
+    }
+    const paid = current.filter((s) => hasPaidPlan(s)).length;
 
     // The funnel, as people rather than rows.
     //

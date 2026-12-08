@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { STRIPE_LINKS } from '@/lib/plans';
 import { verifyUpgradeToken, checkoutUrl } from '@/lib/parent-upgrade';
+import { hasPaidPlan } from '@/lib/plan-access';
 
 // Where the "Upgrade <name>'s account" button in the parent email lands
 // (lib/emails/parent-upgrade.js). The parent picks month or year here and
@@ -43,14 +44,16 @@ export default async function UpgradePage({ searchParams }) {
   const admin = createAdminClient();
   const [profileRes, subRes] = await Promise.all([
     admin.from('profiles').select('name').eq('id', userId).maybeSingle(),
-    admin.from('subscriptions').select('status').eq('user_id', userId).maybeSingle(),
+    admin.from('subscriptions').select('status, plan, current_period_end').eq('user_id', userId).maybeSingle(),
   ]);
   if (!profileRes.data) return <Problem>We couldn&apos;t find that account</Problem>;
 
   const first = String(profileRes.data.name || '').trim().split(/\s+/)[0] || 'your athlete';
   const owner = first === 'your athlete' ? 'your athlete’s' : `${first}’s`;
 
-  if (subRes.data?.status === 'active') {
+  // A plan that has ended, or the two-week gift, still leaves something to buy
+  // (lib/plan-access.js), so only a current paid plan stops the page here.
+  if (hasPaidPlan(subRes.data)) {
     return (
       <main className="auth-wrap">
         <h1>{`${owner.charAt(0).toUpperCase()}${owner.slice(1)} account already has a paid plan`}</h1>

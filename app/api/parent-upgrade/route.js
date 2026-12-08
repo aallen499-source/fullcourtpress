@@ -5,6 +5,7 @@ import { lastContactAt } from '@/lib/monthly-checklist';
 import { FREE_COACH_LIMIT } from '@/lib/outreach';
 import { parentUpgradeEmail } from '@/lib/emails/parent-upgrade';
 import { upgradeToken, maskEmail, pitchRecord, canSendPitch } from '@/lib/parent-upgrade';
+import { hasPaidPlan } from '@/lib/plan-access';
 
 // "Send to my parent" from the ten-school limit box. One email to one address,
 // never repeated; see lib/parent-upgrade.js for why and for the limits.
@@ -46,12 +47,12 @@ export async function POST(request) {
   const [profileRes, coachesRes, subRes] = await Promise.all([
     admin.from('profiles').select('name, sport, public_slug, public_published').eq('id', user.id).maybeSingle(),
     admin.from('coaches').select('school, status, status_changed_at, last_emailed_at, questionnaire_submitted_at').eq('user_id', user.id),
-    admin.from('subscriptions').select('status').eq('user_id', user.id).maybeSingle(),
+    admin.from('subscriptions').select('status, plan, current_period_end').eq('user_id', user.id).maybeSingle(),
   ]);
   if (profileRes.error || coachesRes.error) {
     return Response.json({ error: (profileRes.error || coachesRes.error).message }, { status: 500 });
   }
-  if (subRes.data?.status === 'active') {
+  if (hasPaidPlan(subRes.data)) {
     return Response.json({ error: 'Your account already has a paid plan.' }, { status: 409 });
   }
 

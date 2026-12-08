@@ -28,6 +28,7 @@ import { normSchool } from '@/lib/roster-import';
 import { fieldsForSport, statLine, TRACK_PAIRS, sportKey } from '@/lib/stat-fields';
 import { getEmbedUrl, isUploadedVideoUrl, generateShareId } from '@/lib/video-embed';
 import { PLANS, STRIPE_LINKS } from '@/lib/plans';
+import { hasPaidAccess, isGiftPlan, isFixedTerm } from '@/lib/plan-access';
 import { checkoutUrl, maskEmail } from '@/lib/checkout-link';
 import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } from '@/lib/monthly-checklist';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
@@ -2616,7 +2617,13 @@ export default function AppHome() {
     ? 'team'
     : 'roster';
 
-  const isPaid = subscription?.status === 'active';
+  // lib/plan-access.js: a plan with a fixed end (Season Pass, Team, the
+  // two-week gift) stops counting on its end date, the way the database
+  // already treats it. Plans that renew through Stripe are unchanged.
+  const isPaid = hasPaidAccess(subscription);
+  // A gift is the full plan with no payment behind it: no Stripe billing to
+  // manage, and the plan cards still offer every plan to keep it.
+  const isGift = isPaid && isGiftPlan(subscription?.plan);
   // The three-day trial is gone. It started at signup rather than at first
   // use, so its clock ran during the one session most people ever had, and
   // what it unlocked — unlimited coaches and film above the free 10 and 2 —
@@ -2644,8 +2651,7 @@ export default function AppHome() {
   // own (cancel anytime), so there's nothing useful to show there.
   const planEndsLabel = (() => {
     if (!isPaid || !subscription.current_period_end) return null;
-    const lower = (subscription.plan || '').toLowerCase();
-    if (!lower.includes('season') && !lower.includes('team')) return null;
+    if (!isFixedTerm(subscription.plan)) return null;
     return new Date(subscription.current_period_end).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -5249,7 +5255,7 @@ export default function AppHome() {
               // Monthly" contains "athlete", so the yearly card must also
               // require that it is NOT the monthly one.
               const planLower = (subscription?.plan || '').toLowerCase();
-              const isCurrentPaid = isPaid && (
+              const isCurrentPaid = isPaid && !isGift && (
                 p.id === 'annual' ? planLower.includes('athlete') && !planLower.includes('month')
                 : p.id === 'monthly' ? planLower.includes('month')
                 : planLower.includes(p.id)
@@ -5286,7 +5292,18 @@ export default function AppHome() {
             })}
           </div>
 
-          {isPaid && (
+          {isGift && (
+            <div className="migrate-prompt util-card" style={{ marginTop: 26 }}>
+              <h2 style={{ fontSize: 16 }}>Your gift of the full plan</h2>
+              <div className="hint">
+                You have everything in the Athlete plan until {planEndsLabel}, with no card and nothing to cancel. After
+                that the account goes back to the Free plan and keeps everything you added. To keep the full plan, choose
+                one above.
+              </div>
+            </div>
+          )}
+
+          {isPaid && !isGift && (
             <div id="billing" className="migrate-prompt util-card" style={{ marginTop: 26 }}>
               <h2 style={{ fontSize: 16 }}>Manage billing</h2>
               <div className="hint" style={{ marginBottom: 12 }}>

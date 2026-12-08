@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import styles from './outreach.module.css';
 
 // UTC, deliberately. Postgres hands these back as UTC timestamps and the SQL
@@ -140,17 +141,27 @@ function Section({ title, blurb, people, limit, empty }) {
   );
 }
 
-export default function OutreachClient({ wall, stalled, limit }) {
+export default function OutreachClient({ wall, stalled, gift = [], limit }) {
   return (
     <main className={styles.wrap}>
       <div className={styles.inner}>
-        <a className={styles.back} href="/app">← Back to RecruitGrid</a>
+        <Link className={styles.back} href="/app">← Back to RecruitGrid</Link>
         <h1 className={styles.title}>Outreach</h1>
         <p className={styles.lede}>
           Two lists the database can find on its own: families who have done the work and hit a
           wall, and people who paid and never started. Both drafts are editable. Nothing goes
           out until you press send twice.
         </p>
+
+        {gift.length > 0 && (
+          <Section
+            title="Gift of the full plan"
+            blurb="Accounts with a two-week gift. Each note is the one written for that family when the gift was given. Send it so they know the gift is there."
+            people={gift}
+            limit={limit}
+            empty=""
+          />
+        )}
 
         <Section
           title="At the wall"
