@@ -184,7 +184,7 @@ export default async function StateSportCamps({ params }) {
       {upcoming.length === 0 ? (
         <div className="empty" style={{ marginBottom: 24 }}>
           <b>No college camps in the next {WINDOW_DAYS} days</b>
-          {laterCount > 0 ? `${laterCount} more ${stateName} camps are on the calendar later this season.` : ''}
+          {laterCount > 0 ? `${laterCount} more ${stateName} ${laterCount === 1 ? 'camp is' : 'camps are'} on the calendar later this season.` : ''}
         </div>
       ) : (
         <div style={{ borderTop: '1px solid var(--line)', marginBottom: 24 }}>
