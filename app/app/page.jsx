@@ -839,6 +839,20 @@ export default function AppHome() {
       alert('Coach name is required.');
       return;
     }
+    // The same coach at the same school twice is always a slip (Dec 9 2026:
+    // 4 of 10 same-school pairs across all accounts). Different coaches at
+    // one school, or two sports there, are on purpose and stay allowed.
+    const formKey = rosterKey(coachForm.school);
+    const formName = coachForm.name.trim().toLowerCase();
+    const formEmail = (coachForm.email || '').trim().toLowerCase();
+    const twin = formKey && coaches.find((c) => c.id !== editingCoachId
+      && rosterKey(c.school) === formKey
+      && ((c.name || '').trim().toLowerCase() === formName
+        || (formEmail && (c.email || '').trim().toLowerCase() === formEmail)));
+    if (twin) {
+      alert(`${(twin.name || coachForm.name).trim()} at ${(twin.school || coachForm.school).trim()} is already on your list. Open that one to update it instead.`);
+      return;
+    }
     if (!editingCoachId && atSpotLimit(coachForm.school)) {
       // Peak intent: they've filled the free roster and are trying to add more.
       setUpgradeReason('coaches');

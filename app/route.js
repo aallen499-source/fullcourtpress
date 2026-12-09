@@ -12,7 +12,13 @@ import { createClient } from "@supabase/supabase-js";
 // live inventory, and the homepage shouldn't wait on a query.
 export const revalidate = 3600;
 
-const FALLBACK = { camps: "230", questionnaires: "560", campSports: "9" };
+// Used only if the database query fails. Rounded down from the live counts on
+// Dec 9 2026 (406 camps, 3,998 questionnaires, 10 sports) so a hiccup never
+// shows a number that is months out of date.
+const FALLBACK = { camps: "400", questionnaires: "3,900", campSports: "10" };
+
+// Every count on the page goes through here so they all read "3,998", not "3998".
+const fmt = (n) => Number(n).toLocaleString("en-US");
 
 async function counts() {
   try {
@@ -39,11 +45,11 @@ async function counts() {
     ).size;
     const { QUESTIONNAIRES } = await import("@/lib/questionnaires");
     return {
-      camps: camps ? String(camps) : FALLBACK.camps,
+      camps: camps ? fmt(camps) : FALLBACK.camps,
       // Curated file plus anything approved into the shared list — the same
       // total the in-app finder shows.
-      questionnaires: String(QUESTIONNAIRES.length + (approved || 0)),
-      campSports: campSports ? String(campSports) : FALLBACK.campSports,
+      questionnaires: fmt(QUESTIONNAIRES.length + (approved || 0)),
+      campSports: campSports ? fmt(campSports) : FALLBACK.campSports,
     };
   } catch {
     // A homepage with slightly stale numbers beats a homepage that 500s.
