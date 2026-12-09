@@ -55,6 +55,7 @@ const fake = { beta: { messages: { create: async (r) => { req = r; return { stop
 const out = await writeCoachLines(f, { client: fake });
 ok('quick effort, its own instructions and the facts', req.output_config.effort === 'low' && req.system === COACH_LINE_SYSTEM && /"theirWords": "close to home/.test(req.messages[0].content));
 ok('comes back as lines', out.lines.length === 1 && out.ask === '' && out.usage.input === 1400);
+ok('the major is never tied to the school, and no made-up feelings (Dec 8 live test)', /Never tie it to the school/.test(COACH_LINE_SYSTEM) && /could see myself/.test(COACH_LINE_SYSTEM));
 ok('the instructions forbid inventing and have no dash', /Never invent anything about the program/.test(COACH_LINE_SYSTEM) && /never say they are going/.test(COACH_LINE_SYSTEM) && !/[–—]/.test(COACH_LINE_SYSTEM));
 ok('a daily limit is set', COACH_LINE_DAILY === 20);
 
