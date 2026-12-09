@@ -6016,6 +6016,7 @@ export default function AppHome() {
           return (
             <div className="modal-overlay" onClick={close}>
               <div className="modal batch-modal" onClick={(e) => e.stopPropagation()}>
+                <button type="button" className="modal-x" aria-label="Close" onClick={close}>×</button>
                 <h3>Write to your {laneLabel} schools</h3>
                 <div className="hint" style={{ marginBottom: 10 }}>
                   Five good emails beat fifty copies. Ticked: coaches with an email on file who haven&apos;t heard from
@@ -6111,7 +6112,8 @@ export default function AppHome() {
           return (
             <div className="modal-overlay">
               <div className="modal batch-modal" onClick={(e) => e.stopPropagation()}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+                <button type="button" className="modal-x" aria-label="Close" onClick={close}>×</button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, paddingRight: 30 }}>
                   <h3 style={{ margin: 0 }}>
                     {c.name && c.name !== 'Coaching Staff' ? `${c.name} · ` : ''}{c.school}
                   </h3>
@@ -6217,7 +6219,6 @@ export default function AppHome() {
                   </label>
                 )}
                 <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
-                  <button type="button" className="btn ghost" onClick={() => setBatch({ ...batch, step: 'done' })}>Stop here</button>
                   <button type="button" className="btn ghost" onClick={() => advanceBatch('skipped')}>Skip</button>
                   <button type="button" className="btn ghost" onClick={() => sendBatch('mail')}>Mail app</button>
                   {early.coachSend ? (
@@ -6256,6 +6257,7 @@ export default function AppHome() {
         return (
           <div className="modal-overlay" onClick={close}>
             <div className="modal batch-modal" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="modal-x" aria-label="Close" onClick={close}>×</button>
               <h3>{sent.length ? 'Nice work.' : 'No emails this time.'}</h3>
               <div className="batch-done-num">
                 {sent.length} <span>email{sent.length === 1 ? '' : 's'} written</span>

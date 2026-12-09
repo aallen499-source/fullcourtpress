@@ -1479,6 +1479,36 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
 /* "Write to your coaches" (openBatch in app/app/page.jsx). */
 .batch-modal {
   max-width: 560px;
+  position: relative;
+}
+
+.batch-modal > h3 {
+  padding-right: 30px;
+}
+
+/* The X in the corner of the Write to your coaches boxes: close and come
+   back to the roster. Replaced "Stop here" (Dec 8 2026, her ask). */
+.modal-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--sub);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modal-x:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--ink, #16151a);
 }
 
 .batch-list {
