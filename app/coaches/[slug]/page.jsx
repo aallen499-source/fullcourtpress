@@ -127,6 +127,25 @@ export default async function CoachFinderPage({ params }) {
     ],
   };
 
+  // Right under the contacts, where a family who just found an address is
+  // ready to write (moved up from the foot of the page Dec 8 2026). It no
+  // longer promises "the coach's address filled in": the Free plan fills it
+  // for the first 10 schools only.
+  const writeBox = (
+    <div className="guide-cta" style={{ margin: '0 0 14px' }}>
+      <div>
+        <div className="guide-cta-title">Write to the coaches in RecruitGrid</div>
+        <p>
+          Add {school.school} to your list and write the email there. Help me write it drafts your
+          why-this-school line from your own words, and Send from RecruitGrid sends it in your name, with
+          replies coming to your own inbox. It reminds you when to follow up and tells you when a coach
+          opens your profile. Free to start.
+        </p>
+      </div>
+      <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>Start free →</Link>
+    </div>
+  );
+
   return (
     <main className="app-shell" style={{ maxWidth: '48rem' }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
@@ -157,6 +176,8 @@ export default async function CoachFinderPage({ params }) {
           Open the staff directory ↗
         </a>
       </div>
+
+      {sections.length === 0 && <div style={{ marginBottom: 24 }}>{writeBox}</div>}
 
       {sections.length > 0 && (
         <>
@@ -196,6 +217,7 @@ export default async function CoachFinderPage({ params }) {
               </div>
             ))}
           </div>
+          {writeBox}
           <p style={{ fontSize: 12.5, color: 'var(--sub)', lineHeight: 1.6, marginBottom: 24 }}>
             Coaches change jobs every spring. If an address here no longer matches the directory, the directory
             is right; email <a href="mailto:info@recruitgrid.app">info@recruitgrid.app</a> and it gets re-read.
@@ -270,18 +292,6 @@ export default async function CoachFinderPage({ params }) {
         </>
       )}
 
-      <div style={{ background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 8, padding: '18px 20px', marginBottom: 26 }}>
-        <h2 style={{ fontFamily: 'var(--font-display)', textTransform: 'uppercase', fontSize: '1.05rem', marginBottom: 6 }}>
-          Keep track of who you&apos;ve written to
-        </h2>
-        <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 12, fontSize: 14 }}>
-          RecruitGrid keeps your schools in one list, each linked to its coaching staff like this one, with the
-          coach&apos;s address filled in, the email drafted for you and a reminder when it is time to follow up. It
-          also tells you when a coach opens your profile. Free to start. The Coach Finder on the Athlete plan
-          searches every coach in your sport by state and division.
-        </p>
-        <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>Start free →</Link>
-      </div>
 
       {stateName && (
         <p style={{ margin: '0 0 26px', lineHeight: 1.6 }}>

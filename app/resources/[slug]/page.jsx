@@ -27,6 +27,16 @@ function Block({ b }) {
   if (b.type === 'p') return <p className="guide-p">{b.text}</p>;
   if (b.type === 'list') return <ul className="guide-list">{b.items.map((it) => <li key={it}>{it}</li>)}</ul>;
   if (b.type === 'note') return <div className="guide-note">{b.text}</div>;
+  // A pointer to the RecruitGrid tool that does the step this section explains,
+  // placed where the reader is stuck rather than only at the end of the page.
+  if (b.type === 'tool') {
+    return (
+      <div className="guide-tool">
+        <div className="guide-tool-title">{b.title}</div>
+        <p>{b.text} <Link href={b.href}>{b.link} →</Link></p>
+      </div>
+    );
+  }
   if (b.type === 'example') {
     return (
       <figure className="guide-example">
@@ -158,8 +168,8 @@ export default async function GuidePage({ params }) {
         Written one and not sure about it?{' '}
         <a href="https://www.skool.com/recruitgrid-families-7705/about" target="_blank" rel="noopener noreferrer">
           Post it in RecruitGrid Families
-        </a>{' '}
-, a free group where somebody reads your draft and tells you what to cut.
+        </a>
+        , a free group where somebody reads your draft and tells you what to cut.
       </p>
 
       {others.length > 0 && (

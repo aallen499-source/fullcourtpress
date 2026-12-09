@@ -2568,6 +2568,33 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   margin: 4px 0 12px;
 }
 
+.guide-tool {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
+  border-radius: 6px;
+  background: #fff;
+  padding: 12px 14px;
+  margin: 4px 0 14px;
+}
+
+.guide-tool-title {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  margin-bottom: 3px;
+}
+
+.guide-tool p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--sub);
+}
+
+.guide-tool a {
+  color: #a87d1f;
+  font-weight: 600;
+}
+
 .guide-example {
   margin: 4px 0 12px;
   border: 1px solid var(--line);
