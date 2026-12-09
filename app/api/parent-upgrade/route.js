@@ -71,6 +71,7 @@ export async function POST(request) {
   const { subject, html } = parentUpgradeEmail({
     firstName: String(p.name || '').trim().split(/\s+/)[0] || '',
     schools,
+    coaches: coaches.length,
     contacted: coaches.filter((c) => lastContactAt(c)).length,
     questionnaires: coaches.filter((c) => c.questionnaire_submitted_at).length,
     profileUrl: p.public_published && p.public_slug ? `recruitgrid.app/${p.public_slug}` : '',

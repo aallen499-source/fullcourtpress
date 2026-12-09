@@ -74,6 +74,10 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
     }
   }
   const isFinder = reason === 'finder';
+  // Where a parent is asked to pay: the ten-coach wall, and (since Dec 8
+  // 2026) the Coach Finder lock and the tenth free coach address, the other
+  // two moments a family wants the paid part most.
+  const askParent = atWall || isFinder;
   const finderReach = finder
     ? `${finder.atLeast ? 'over ' : ''}${finder.count.toLocaleString('en-US')} ${(finder.sport || '').toLowerCase()} programs`.replace(/ +/g, ' ')
       + (finder.nearby && finder.states?.length ? `, ${finder.nearby.toLocaleString('en-US')} of them in ${finder.states.join(' and ')}` : '')
@@ -97,12 +101,12 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
         <h3>{title}</h3>
         <p style={{ fontSize: 14, lineHeight: 1.6, color: 'var(--sub)', margin: '0 0 16px' }}>{lead}</p>
 
-        {atWall && (
+        {askParent && (
           <div style={{ ...BOX, borderColor: 'var(--gold, #c9a227)', background: 'rgba(232,179,60,0.07)' }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>Does a parent pay for things like this?</div>
             {sentTo ? (
               <div role="status" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
-                Sent to <b>{sentTo}</b>. Nothing changes until they upgrade, and your {freeLimit} schools stay as they are.
+                Sent to <b>{sentTo}</b>. Nothing changes until they upgrade{atWall ? `, and your ${freeLimit} schools stay as they are` : ''}.
               </div>
             ) : (
               <>
@@ -151,7 +155,7 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
         </div>
 
         <p style={{ fontSize: 13.5, lineHeight: 1.6, margin: '0 0 6px' }}>
-          {atWall ? (
+          {askParent ? (
             <>
               {/* {' '} on purpose: see the SWC note on spaces after a tag. */}
               <b>Paying yourself?</b>{' '}<b>$12 a month</b>, cancel any time. Or <b>$79 for the year</b>, which saves $65.
@@ -174,8 +178,8 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
         <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
           <button type="button" className="btn ghost" onClick={onClose}>Not now</button>
           <button type="button" className="btn ghost" onClick={() => checkout('annual')}>$79 a year</button>
-          <button type="button" className={atWall ? 'btn ghost' : 'btn gold'} onClick={() => checkout('monthly')}>
-            {atWall ? '$12 a month' : 'Start for $12 a month'}
+          <button type="button" className={askParent ? 'btn ghost' : 'btn gold'} onClick={() => checkout('monthly')}>
+            {askParent ? '$12 a month' : 'Start for $12 a month'}
           </button>
         </div>
       </div>

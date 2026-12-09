@@ -18,6 +18,16 @@ export const metadata = { title: 'Upgrade an account', robots: { index: false, f
 // heading. Text with a name in it is built as one string, because Next's
 // compiler can drop the space after {expr} when the line holds an entity.
 
+const COMPARE = [
+  ['Coaches on the list', '10', 'Unlimited'],
+  ['Coach email addresses', 'First 10 schools', 'Every school'],
+  ['Coach Finder: every coach by state and division', '–', '✓'],
+  ['Verified camp list', 'Next 45 days', 'All season'],
+  ['Film uploads', '2', 'Unlimited'],
+  ['Spreadsheet import', '–', '✓'],
+  ['Email templates, reminders, Sunday parent update', '✓', '✓'],
+];
+
 function Problem({ children }) {
   return (
     <main className="auth-wrap">
@@ -72,12 +82,28 @@ export default async function UpgradePage({ searchParams }) {
       <p className="muted">
         {`The plan goes on ${owner} RecruitGrid account. You pay with your own card and email, and you don't need an account of your own.`}
       </p>
-      <ul className="muted" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
-        <li>Unlimited schools and film uploads</li>
-        <li>Coach Finder: every coach in the sport, by state and division, with addresses</li>
-        <li>The full verified camp list, all season</li>
-        <li>Spreadsheet import</li>
-      </ul>
+      {/* Free next to Athlete, so a parent sees what the money changes. The
+          rows match the pricing table (lib/plans.js) and the app's limits. Not
+          a link to /pricing: a plan bought there lands on a new account, not
+          on the athlete's. */}
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, background: '#fff', border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden' }}>
+        <thead>
+          <tr style={{ background: 'var(--ink)', color: '#fff' }}>
+            <th style={{ textAlign: 'left', padding: '9px 12px', fontWeight: 600 }}>{`What ${first === 'your athlete' ? 'your athlete' : first} gets`}</th>
+            <th style={{ padding: '9px 10px', fontWeight: 600, color: '#c9c9cf' }}>Free</th>
+            <th style={{ padding: '9px 10px', fontWeight: 700, color: 'var(--gold)' }}>Athlete</th>
+          </tr>
+        </thead>
+        <tbody>
+          {COMPARE.map(([what, free, paid]) => (
+            <tr key={what} style={{ borderTop: '1px solid #edeef0' }}>
+              <td style={{ padding: '8px 12px' }}>{what}</td>
+              <td style={{ textAlign: 'center', color: 'var(--sub)', padding: '8px 6px' }}>{free}</td>
+              <td style={{ textAlign: 'center', fontWeight: 600, padding: '8px 6px', color: paid === '✓' ? '#a87d1f' : 'var(--ink)' }}>{paid}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <a href={checkoutUrl(STRIPE_LINKS.monthly, userId)} style={{ ...line, background: 'var(--gold)', color: 'var(--turf)' }}>
         $12 a month
       </a>
