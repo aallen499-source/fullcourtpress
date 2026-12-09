@@ -5,6 +5,7 @@ import Link from 'next/link';
 import * as tus from 'tus-js-client';
 import { createClient } from '@/lib/supabase-browser';
 import { DEFAULT_TEMPLATES, fillMergeTags } from '@/lib/default-templates';
+import { canUseCoachLine } from '@/lib/coach-line-access';
 import { D1_SCHOOLS, D2_SCHOOLS, D3_JUCO_SCHOOLS } from '@/lib/college-data';
 import InstallPrompt from './InstallPrompt';
 import PushToggle from './PushToggle';
@@ -406,6 +407,9 @@ export default function AppHome() {
   const [batchSubject, setBatchSubject] = useState('');
   const [batchBase, setBatchBase] = useState('');
   const [batchLine, setBatchLine] = useState('');
+  // "Help me write it" under the personal line (lib/coach-line.js):
+  // { words, loading, lines, ask, error } while open, null when closed.
+  const [lineHelp, setLineHelp] = useState(null);
   const [batchBody, setBatchBody] = useState('');
   const [batchBodyEdited, setBatchBodyEdited] = useState(false);
   const [composeSubject, setComposeSubject] = useState('');
@@ -1288,6 +1292,7 @@ export default function AppHome() {
     const base = fillMergeTags(t.body, c, profileForTags(c));
     setBatchBase(base);
     setBatchLine('');
+    setLineHelp(null);
     setBatchBody(applyPersonalLine(base, ''));
     setBatchBodyEdited(false);
   }
@@ -1343,6 +1348,37 @@ export default function AppHome() {
       else if (ph && value.trim()) setBatchBody(batchBody.replace(ph, value.trim()));
     }
     setBatchLine(value);
+  }
+
+  // Up to three versions of the personal line, written from what the athlete
+  // typed and the true facts on file; or a question back when there's
+  // nothing real to say. They pick one, and it lands in the line box.
+  async function askLineHelp(c, camp, hint) {
+    const words = lineHelp?.words || '';
+    setLineHelp((h) => ({ ...(h || {}), words, loading: true, error: '', lines: [], ask: '' }));
+    try {
+      const res = await fetch('/api/coach-line', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          coachId: c.id,
+          templateKey: builtinKeyOf(templateById(batch.templateId)),
+          hint,
+          words,
+          camp: camp ? { name: camp.camp_name, date: camp.date, saved: trackedCampIds.has(camp.id) } : null,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      setLineHelp((h) => ({
+        ...(h || {}),
+        loading: false,
+        lines: res.ok ? json.lines || [] : [],
+        ask: res.ok ? json.ask || '' : '',
+        error: res.ok ? '' : json.error || 'Something went wrong. Try again, or write it in your own words.',
+      }));
+    } catch {
+      setLineHelp((h) => ({ ...(h || {}), loading: false, error: 'Couldn’t reach RecruitGrid. Check your connection and try again.' }));
+    }
   }
 
   function advanceBatch(result) {
@@ -5914,6 +5950,57 @@ export default function AppHome() {
                     <div className="batch-line-hint">
                       {lineHint} No real one for this coach? Skip them for now.
                     </div>
+                    {!canUseCoachLine(profile) ? null : !lineHelp ? (
+                      <button type="button" className="line-help-open" onClick={() => setLineHelp({ words: '', lines: [], ask: '' })}>
+                        Help me write it
+                      </button>
+                    ) : (() => {
+                      const key = builtinKeyOf(templateById(batch.templateId));
+                      const isWhy = key === 't_intro' || key === 't_intro_long';
+                      const chips = isWhy
+                        ? ['close to home', 'my major', 'saw them play', ev?.date ? 'their camp' : '', 'level of play'].filter(Boolean)
+                        : [];
+                      const addChip = (ch) => setLineHelp((h) => {
+                        const w = (h.words || '').trim();
+                        return w.toLowerCase().includes(ch) ? h : { ...h, words: w ? `${w}, ${ch}` : ch };
+                      });
+                      return (
+                        <div className="line-help">
+                          <label htmlFor="line-help-words">
+                            {isWhy ? `What do you know about ${c.school}? A few words is enough` : 'Tell it in a few words'}
+                          </label>
+                          <input
+                            id="line-help-words"
+                            value={lineHelp.words || ''}
+                            maxLength={300}
+                            onChange={(e) => setLineHelp((h) => ({ ...h, words: e.target.value }))}
+                            onKeyDown={(e) => { if (e.key === 'Enter' && !lineHelp.loading) askLineHelp(c, ev, lineHint); }}
+                            placeholder={isWhy ? 'want to study nursing, saw them play Weber State' : key === 't_followup' ? 'scored 21 Friday, new film is up' : 'in your own words'}
+                          />
+                          {chips.length > 0 && (
+                            <div className="line-help-chips">
+                              {chips.map((ch) => (
+                                <button key={ch} type="button" onClick={() => addChip(ch)}>{ch}</button>
+                              ))}
+                            </div>
+                          )}
+                          <button type="button" className="btn ghost line-help-go" disabled={lineHelp.loading} onClick={() => askLineHelp(c, ev, lineHint)}>
+                            {lineHelp.loading ? 'Writing...' : lineHelp.lines?.length ? 'Try again' : 'Suggest a line'}
+                          </button>
+                          {lineHelp.lines?.map((l) => (
+                            <div key={l} className={`line-help-pick${batchLine.trim() === l ? ' on' : ''}`}>
+                              <span>{l}</span>
+                              <button type="button" onClick={() => onBatchLineChange(l)}>{batchLine.trim() === l ? 'Using it' : 'Use this'}</button>
+                            </div>
+                          ))}
+                          {lineHelp.ask && <div className="line-help-ask">{lineHelp.ask} Type it above, then press Suggest a line.</div>}
+                          {lineHelp.error && <div className="line-help-err">{lineHelp.error}</div>}
+                          {lineHelp.lines?.length > 0 && (
+                            <div className="batch-line-hint">Only you know if it’s true. Change anything that isn’t you before you send.</div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
                 <div className="field">
