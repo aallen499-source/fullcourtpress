@@ -1349,151 +1349,176 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
 }
 
 /* ---------- College Finder (one tab with the Coach Finder, Dec 8 2026) ----------
-   Light app theme with the gold she approved on the old dark Coach Finder:
-   gold top rule on the filter panel, gold labels, solid gold chips when on,
-   a gold count, and a dashed gold box for the locked coach line. Small gold
-   text uses the darker #a87d1f so it stays readable on white. */
-.panel-head h2 .cf-sport { color: var(--gold-dim); }
+   A dark card inside the light app, in the black and gold she picked from
+   the old Coach Finder page: gold eyebrow and labels, gold top rule on the
+   filters, solid gold chips when on, gold count, dashed gold lock. A dark
+   block must set its own --line and --sub: the app's are for light pages. */
+.cf-dark {
+  --line: #3a3943;
+  --sub: #a9a9b1;
+  background: #16151a;
+  color: #f5f5f5;
+  border-radius: 16px;
+  padding: 1.375rem 1.5rem 1.25rem;
+}
+.cf-eyebrow { color: var(--gold); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 0.25rem; }
+.cf-h { font-size: 1.875rem; font-weight: 700; line-height: 1.15; margin: 0 0 0.375rem; color: #f5f5f5; }
+.cf-h span { color: var(--gold); }
 
-.cf-how { font-size: 0.8125rem; color: var(--sub); margin: -0.25rem 0 0.875rem; }
+.cf-how { font-size: 0.875rem; color: var(--sub); margin: 0 0 1rem; }
 .cf-how summary { cursor: pointer; list-style: none; }
 .cf-how summary::-webkit-details-marker { display: none; }
-.cf-how-link { text-decoration: underline; color: var(--ink); }
-.cf-how[open] .cf-how-link { color: #a87d1f; }
+.cf-how-link { text-decoration: underline; color: #f5f5f5; }
+.cf-how[open] .cf-how-link { color: var(--gold); }
 .cf-how-body {
-  margin-top: 0.5rem;
+  margin-top: 0.625rem;
   padding: 0.625rem 0.875rem;
   border-left: 3px solid var(--gold);
-  background: var(--paper);
+  background: rgba(255, 255, 255, 0.04);
   line-height: 1.55;
 }
+.cf-how-body b { color: #f5f5f5; }
 .cf-how-body p { margin: 0 0 0.5rem; }
 .cf-how-body p:last-child { margin-bottom: 0; }
 
 .cf-panel {
-  background: #fff;
   border: 1px solid var(--line);
   border-top: 3px solid var(--gold);
-  border-radius: 6px;
-  padding: 0.75rem 0.875rem;
+  padding: 0.875rem 1rem;
   margin-bottom: 0.875rem;
 }
-.cf-top {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
-  gap: 0.5rem;
-  margin-bottom: 0.625rem;
-}
-.cf-top.cf-top-two { grid-template-columns: 1.4fr 2fr; }
+.cf-top { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 0.625rem; margin-bottom: 0.75rem; }
+.cf-top.cf-top-two { grid-template-columns: 1.3fr 2fr; }
+.cf-top label { display: block; min-width: 0; }
 .cf-top input,
 .cf-top select {
+  display: block;
   width: 100%;
+  margin-top: 0.3125rem;
   padding: 0.5rem 0.625rem;
-  border: 1px solid rgba(22, 21, 26, 0.25);
+  border: 1px solid var(--line);
   border-radius: 8px;
   font-family: var(--font-body), sans-serif;
-  font-size: 0.84375rem;
-  background: #fff;
-  color: var(--ink);
+  font-size: 0.875rem;
+  background: #1d1c22;
+  color: #f5f5f5;
 }
+.cf-top input::placeholder { color: #77767f; }
 .cf-top input:focus,
 .cf-top select:focus,
-.cf-addstate:focus {
-  outline: none;
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px rgba(232, 178, 59, 0.25);
-}
-.cf-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
+.cf-addstate:focus { outline: none; border-color: var(--gold); }
 .cf-lab {
-  color: #a87d1f;
+  color: var(--gold);
   font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  margin-right: 0.25rem;
 }
-.cf-lab-gap { margin-left: 0.75rem; }
+.cf-lab .cf-picked { color: var(--sub); letter-spacing: 0; text-transform: none; font-weight: 500; }
+.cf-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; margin: 0.375rem 0 0.75rem; }
+.cf-chips:last-child { margin-bottom: 0; }
 .cf-chip {
-  border: 1px solid rgba(22, 21, 26, 0.25);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0.1875rem 0.625rem;
-  font: 600 0.75rem var(--font-body), sans-serif;
-  background: #fff;
-  color: var(--ink);
+  padding: 0.1875rem 0.75rem;
+  font: 600 0.78125rem var(--font-body), sans-serif;
+  background: transparent;
+  color: #c9c9cf;
   cursor: pointer;
 }
-.cf-chip:hover { border-color: var(--gold); }
-.cf-chip.on { background: var(--gold); border-color: var(--gold); color: #17181a; }
+.cf-chip:hover { border-color: var(--gold); color: #f5f5f5; }
+.cf-chip.on { background: var(--gold); border-color: var(--gold); color: #16151a; }
 .cf-addstate {
   appearance: none;
   -webkit-appearance: none;
-  border: 1px dashed rgba(22, 21, 26, 0.35);
+  border: 1px dashed #5a5963;
   border-radius: 999px;
   padding: 0.1875rem 0.75rem;
-  font: 600 0.75rem var(--font-body), sans-serif;
-  background: #fff;
+  font: 600 0.78125rem var(--font-body), sans-serif;
+  background: transparent;
   color: var(--sub);
   cursor: pointer;
 }
-.cf-addstate:hover { border-color: var(--gold); color: var(--ink); }
+.cf-addstate:hover { border-color: var(--gold); color: #f5f5f5; }
+.cf-addstate option { color: #17181a; }
 
-.cf-countline { font-size: 0.8125rem; color: var(--sub); }
-.cf-countline b { color: var(--ink); }
-.cf-countline .cf-count { color: var(--gold-dim); font-size: 1rem; }
+.cf-countrow { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.625rem; }
+.cf-countline { font-size: 0.875rem; color: #c9c9cf; }
+.cf-countline b { color: #f5f5f5; }
+.cf-countline .cf-count { color: var(--gold); font-size: 1.25rem; }
+.cf-dark .link-btn { color: var(--gold); }
+.cf-dark .btn.ghost { color: #f5f5f5; border-color: #5a5963; }
+.cf-dark .btn.ghost:hover { border-color: var(--gold); background: transparent; }
+.cf-dark .hint { color: var(--sub); }
 
 .cf-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) auto;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) auto;
   gap: 0.625rem 0.875rem;
   align-items: center;
-  background: #fff;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 0.625rem 0.75rem;
-  margin-bottom: 0.375rem;
+  border-radius: 12px;
+  padding: 0.6875rem 0.875rem;
+  margin-bottom: 0.4375rem;
 }
-.cf-name { font-size: 0.875rem; font-weight: 700; }
-.cf-meta { font-size: 0.75rem; color: var(--sub); margin-top: 0.125rem; }
-.cf-src { color: var(--sub); }
-.cf-src:hover { color: #a87d1f; }
-.cf-onlist { color: #a87d1f; font-weight: 600; }
-.cf-coach { font-size: 0.8125rem; min-width: 0; }
+.cf-name { font-size: 0.9375rem; font-weight: 700; }
+.cf-meta { font-size: 0.78125rem; color: var(--sub); margin-top: 0.125rem; }
+.cf-src { color: var(--gold); text-decoration: none; }
+.cf-src:hover { text-decoration: underline; }
+.cf-onlist { color: var(--gold); font-weight: 600; }
+.cf-coach { font-size: 0.84375rem; min-width: 0; }
 .cf-who { line-height: 1.35; }
 .cf-title, .cf-staffnote { color: var(--sub); }
 .cf-email {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.75rem;
+  font-size: 0.78125rem;
   overflow-wrap: anywhere;
 }
-.cf-when { font-size: 0.6875rem; color: var(--sub); margin-top: 0.0625rem; }
+.cf-find { font-size: 0.8125rem; color: var(--sub); }
+.cf-find a { color: var(--gold); font-weight: 600; }
 .cf-locked {
   display: flex;
   align-items: center;
   gap: 0.4375rem;
   width: 100%;
   text-align: left;
-  background: #faf6ea;
+  background: rgba(232, 178, 59, 0.08);
   border: 1px dashed var(--gold);
   border-radius: 8px;
   padding: 0.4375rem 0.625rem;
   font: 0.78125rem var(--font-body), sans-serif;
-  color: var(--sub);
+  color: #c9c9cf;
   cursor: pointer;
 }
-.cf-locked svg { color: var(--gold-dim); flex: none; }
-.cf-locked:hover { background: #f6eed6; }
-.cf-locked-link { color: #a87d1f; text-decoration: underline; font-weight: 600; }
+.cf-locked svg { color: var(--gold); flex: none; }
+.cf-locked:hover { background: rgba(232, 178, 59, 0.14); }
+.cf-locked-link { color: var(--gold); text-decoration: underline; font-weight: 600; }
 .cf-act { text-align: right; }
 .cf-act .btn { white-space: nowrap; }
-.cf-added { font-size: 0.8125rem; font-weight: 700; color: #2f7a4b; white-space: nowrap; }
-.cf-err { font-size: 0.71875rem; color: #b3261e; margin-top: 0.25rem; max-width: 14rem; }
+.cf-added { font-size: 0.8125rem; font-weight: 700; color: #7fd49b; white-space: nowrap; }
+.cf-err { font-size: 0.71875rem; color: #ff8a80; margin-top: 0.25rem; max-width: 14rem; }
+
+/* The add-coach form's message once a Free plan's ten addresses are used
+   (CoachSuggestion, lib/coach-reveals.js). Light, like the form. */
+.cf-limit {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  background: #faf6ea;
+  border: 1px dashed var(--gold);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--sub);
+}
+.cf-limit-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: #a87d1f; text-decoration: underline; cursor: pointer; }
 
 @media (max-width: 640px) {
+  .cf-dark { padding: 1.125rem 1rem; border-radius: 12px; }
+  .cf-h { font-size: 1.5rem; }
   .cf-top, .cf-top.cf-top-two { grid-template-columns: 1fr 1fr; }
-  .cf-top input { grid-column: 1 / -1; }
+  .cf-top label:first-child { grid-column: 1 / -1; }
   .cf-row { grid-template-columns: 1fr; }
   .cf-act { text-align: left; }
-  .cf-lab-gap { margin-left: 0; flex-basis: 100%; }
 }
 
 .month-strip-head {

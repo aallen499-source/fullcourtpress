@@ -146,7 +146,7 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
           </ul>
           <div style={{ fontSize: 12.5, color: 'var(--sub)', marginTop: 10 }}>
             Your email templates, camp reminders and follow-up nudges stay free on every plan.
-            {isFinder ? ' So does the address for any school you add to your list yourself.' : ''}
+            {isFinder ? ' So does the coach’s address for the first 10 schools you add yourself.' : ''}
           </div>
         </div>
 

@@ -3059,6 +3059,7 @@ export default function AppHome() {
     search: collegeSearch,
   });
   const cfWithCoach = cfRows.filter((r) => r.coach).length;
+  const cfPickedHere = collegePickedStates.filter((st) => cfStatesHere.includes(st));
   const cfAllowed = cfCoachesReady && collegeCoaches.allowed;
   // The roster's own spelling of each school, plus every coach address on
   // it, so a row can say it is already there.
@@ -3069,7 +3070,7 @@ export default function AppHome() {
     finderSportForProfile(profile?.sport) === cfSport.value && profile?.sport
       ? profile.sport
       : cfSport.label.replace(/^(.*) \((Girls|Boys)\)$/, '$2 $1');
-  const cfChecked = (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
+  const cfChecked = (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
 
   async function submitSchoolSuggestion(e) {
     e.preventDefault();
@@ -4040,10 +4041,13 @@ export default function AppHome() {
           coach, the address and the date it was read; everyone else sees
           that a row has one, and Add to roster works as it always has. */}
       {currentTab === 'college' && (
-        <>
-          <div className="panel-head">
-            <h2>College Finder <span className="cf-sport">· {cfSport.label}</span></h2>
+        <div className="cf-dark">
+          {/* Accounts from before Nov 11 have the Coach Finder without a
+              plan, so only a plan (or gift) says "Athlete plan". */}
+          <div className="cf-eyebrow">
+            {cfAllowed ? (isPaid ? 'Athlete plan · Coach Finder on' : 'Coach Finder on') : 'Every program in your sport'}
           </div>
+          <h2 className="cf-h">College <span>Finder</span></h2>
           <details className="cf-how">
             <summary>
               {cfSport.coach ? 'From each school’s own staff page, dated.' : 'Collected by hand from each team’s own page.'}{' '}
@@ -4065,8 +4069,8 @@ export default function AppHome() {
                   <b>Coach lines.</b> Read from each school’s own staff page, with the date we checked it. One
                   contact per school: the recruiting coordinator when the page lists one, otherwise the head
                   coach, or a program contact when no coach address is published. Coaches change jobs, so
-                  check the date. The coach lines are Coach Finder, part of the Athlete plans. On every plan,
-                  a school you add to your roster shows its coach’s address on the roster card when we have one.
+                  check the date. The coach lines are Coach Finder, part of the Athlete plans. On the Free plan,
+                  the add-coach form gives you the coach’s address for the first 10 schools you add.
                 </p>
               )}
             </div>
@@ -4074,27 +4078,31 @@ export default function AppHome() {
 
           <div className="cf-panel">
             <div className={`cf-top${cfSport.team ? '' : ' cf-top-two'}`}>
-              <input
-                value={collegeSearch}
-                onChange={(e) => setCollegeSearch(e.target.value)}
-                placeholder="Search school or conference"
-                aria-label="Search school or conference"
-              />
-              <select aria-label="Sport" value={cfSport.value} onChange={(e) => setCollegeSport(e.target.value)}>
-                {FINDER_SPORTS.map((sp) => (
-                  <option key={sp.value} value={sp.value}>{sp.label}</option>
-                ))}
-              </select>
-              {cfSport.team && (
-                <select aria-label="Team" value={cfTeam} onChange={(e) => setCollegeTeam(e.target.value)}>
-                  <option value="">Either team</option>
-                  <option value="women">Women’s</option>
-                  <option value="men">Men’s</option>
+              <label className="cf-lab">
+                Search
+                <input value={collegeSearch} onChange={(e) => setCollegeSearch(e.target.value)} placeholder="School or conference" />
+              </label>
+              <label className="cf-lab">
+                Sport
+                <select value={cfSport.value} onChange={(e) => setCollegeSport(e.target.value)}>
+                  {FINDER_SPORTS.map((sp) => (
+                    <option key={sp.value} value={sp.value}>{sp.label}</option>
+                  ))}
                 </select>
+              </label>
+              {cfSport.team && (
+                <label className="cf-lab">
+                  Team
+                  <select value={cfTeam} onChange={(e) => setCollegeTeam(e.target.value)}>
+                    <option value="">Either team</option>
+                    <option value="women">Women’s</option>
+                    <option value="men">Men’s</option>
+                  </select>
+                </label>
               )}
             </div>
+            <div className="cf-lab">Division</div>
             <div className="cf-chips">
-              <span className="cf-lab">Division</span>
               {divisionChips(cfAllRows).map((d) => {
                 const on = collegeDivisions.includes(d);
                 return (
@@ -4109,7 +4117,11 @@ export default function AppHome() {
                   </button>
                 );
               })}
-              <span className="cf-lab cf-lab-gap">States</span>
+            </div>
+            <div className="cf-lab">
+              States{collegePickedStates.length ? <span className="cf-picked"> · {collegePickedStates.length} picked</span> : null}
+            </div>
+            <div className="cf-chips">
               {collegePickedStates.map((st) => (
                 <button
                   key={st}
@@ -4140,9 +4152,10 @@ export default function AppHome() {
             </div>
           </div>
 
-          <div className="panel-head" style={{ marginBottom: 10 }}>
+          <div className="cf-countrow">
             <div className="cf-countline">
               <b className="cf-count">{cfRows.length.toLocaleString('en-US')}</b> {cfRows.length === 1 ? 'program' : 'programs'}
+              {cfPickedHere.length > 0 && ` in ${cfPickedHere.join(', ')}`}
               {cfSport.coach && !cfCoachesReady && <span> · loading coach lines…</span>}
               {cfSport.coach && cfCoachesReady && collegeCoaches.status === 'error' && (
                 <span>
@@ -4154,7 +4167,7 @@ export default function AppHome() {
                 <span> · <b>{cfWithCoach.toLocaleString('en-US')}</b> with a coach address</span>
               )}
             </div>
-            <button className="btn gold" onClick={() => setSuggestSchoolOpen(true)}>
+            <button type="button" className="btn ghost small" onClick={() => setSuggestSchoolOpen(true)}>
               + Suggest a School
             </button>
           </div>
@@ -4170,16 +4183,18 @@ export default function AppHome() {
               <div className="cf-row" key={`${r.school}|${r.state}`}>
                 <div className="cf-school">
                   <div className="cf-name">{r.school}</div>
+                  {/* The staff page shows where it can't read as a way around
+                      the lock: as the source of a coach line the family can
+                      see, or as the place to look when there is no line. */}
                   <div className="cf-meta">
                     {[r.state, r.division === 'NCAA' ? 'NCAA' : r.division, r.conference].filter(Boolean).join(' · ')}
-                    {staffPage && (
+                    {best && staffPage && (
                       <>
                         {' · '}
-                        <a className="cf-src" href={staffPage} target="_blank" rel="noopener noreferrer" title="The school’s staff directory">
-                          Staff page ↗
-                        </a>
+                        <a className="cf-src" href={staffPage} target="_blank" rel="noopener noreferrer">staff page ↗</a>
                       </>
                     )}
+                    {best && r.coach.checkedAt ? ` · checked ${cfChecked(r.coach.checkedAt)}` : ''}
                     {onRoster && <span className="cf-onlist"> · on your roster</span>}
                   </div>
                 </div>
@@ -4192,7 +4207,6 @@ export default function AppHome() {
                         {best.title ? <span className="cf-title"> · {best.title}</span> : null}
                       </div>
                       <div className="cf-email">{best.email}</div>
-                      {r.coach.checkedAt && <div className="cf-when">checked {cfChecked(r.coach.checkedAt)}</div>}
                     </>
                   ) : r.coach && cfCoachesReady && !cfAllowed ? (
                     <button type="button" className="cf-locked" onClick={() => setUpgradeReason('finder')}>
@@ -4209,6 +4223,11 @@ export default function AppHome() {
                         <span className="cf-locked-link">See plans</span>
                       </span>
                     </button>
+                  ) : !r.coach && cfCoachesReady && staffPage ? (
+                    <div className="cf-find">
+                      Find the coaches on the{' '}
+                      <a href={staffPage} target="_blank" rel="noopener noreferrer">staff page ↗</a>
+                    </div>
                   ) : null}
                 </div>
                 <div className="cf-act">
@@ -4237,7 +4256,7 @@ export default function AppHome() {
           {cfRows.length === 0 && cfCoachesReady && (
             <div className="hint" style={{ marginTop: 10 }}>No programs match. Try another state or division, or clear the search.</div>
           )}
-        </>
+        </div>
       )}
 
       {/* ---------- QUESTIONNAIRES ---------- */}
@@ -5788,6 +5807,7 @@ export default function AppHome() {
                       coach the athlete already typed is not overwritten by the
                       one the directory ranks first. */}
                   <CoachSuggestion
+                    onUpgrade={() => setUpgradeReason('finder')}
                     school={coachForm.school}
                     level={coachForm.level}
                     sport={coachForm.sport || profile?.sport || ''}

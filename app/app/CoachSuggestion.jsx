@@ -31,8 +31,9 @@ const fmt = (iso) => {
 };
 const host = (url) => { try { return new URL(url).host.replace(/^www\./, ''); } catch { return ''; } };
 
-export default function CoachSuggestion({ school, level, sport, gender, email, onUse }) {
+export default function CoachSuggestion({ school, level, sport, gender, email, onUse, onUpgrade }) {
   const [state, setState] = useState({ status: 'idle', data: null });
+  const [spending, setSpending] = useState('');
   const timer = useRef(null);
   const latest = useRef('');
 
@@ -66,6 +67,42 @@ export default function CoachSuggestion({ school, level, sport, gender, email, o
   const d = state.data || {};
   if (!d.url || d.reason === 'no-directory' || d.reason === 'no-sport') return null;
 
+  // Free plan, ten addresses used (lib/coach-reveals.js).
+  if (d.reason === 'limit') {
+    return (
+      <div className="cf-limit">
+        You&apos;ve used your {d.limit || 10} free coach addresses. Every coach&apos;s address is on the Athlete plan.
+        {onUpgrade && (
+          <>
+            {' · '}
+            <button type="button" className="cf-limit-link" onClick={onUpgrade}>See plans</button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // Free plan with addresses left: the name shows, the email is given out
+  // (and one address spent) when the athlete presses the button.
+  async function spend() {
+    setSpending('…');
+    try {
+      const res = await fetch('/api/coach-suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ school: school.trim(), level: level || '', sport: sport || '', gender: gender || '' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 403 && json.reason === 'limit') { setState({ status: 'done', data: json }); setSpending(''); return; }
+      if (!res.ok || !json.best?.email) { setSpending(json.error || 'That did not work. Try again.'); return; }
+      setState({ status: 'done', data: json });
+      setSpending('');
+      onUse({ name: json.best.name, email: json.best.email });
+    } catch {
+      setSpending('Could not reach RecruitGrid. Try again.');
+    }
+  }
+
   const source = (
     <span style={{ opacity: 0.75 }}>
       from <a className="staff-link" href={d.url} target="_blank" rel="noopener noreferrer">{host(d.url)} ↗</a>
@@ -97,16 +134,29 @@ export default function CoachSuggestion({ school, level, sport, gender, email, o
       <div>
         <b>{b.name}</b>{b.title ? <span style={{ color: 'var(--sub)' }}> · {b.title}</span> : null}
       </div>
-      <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13 }}>{b.email}</div>
+      {b.email ? (
+        <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13 }}>{b.email}</div>
+      ) : d.reveal ? (
+        <div style={{ color: 'var(--sub)', fontSize: 12.5 }}>
+          Using this address takes one of your {d.reveal.of} free coach addresses ({d.reveal.left} left).
+        </div>
+      ) : null}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-        <button type="button" className="btn gold" style={{ padding: '5px 12px', fontSize: 13 }} onClick={() => onUse({ name: b.name, email: b.email })}>
-          Use this
-        </button>
+        {b.email ? (
+          <button type="button" className="btn gold" style={{ padding: '5px 12px', fontSize: 13 }} onClick={() => onUse({ name: b.name, email: b.email })}>
+            Use this
+          </button>
+        ) : (
+          <button type="button" className="btn gold" style={{ padding: '5px 12px', fontSize: 13 }} disabled={spending === '…'} onClick={spend}>
+            {spending === '…' ? 'Getting it…' : 'Use this address'}
+          </button>
+        )}
         <span className="hint" style={{ margin: 0 }}>
           {source}
           {more > 0 ? <>{' · '}{more} more with {more === 1 ? 'an address' : 'addresses'} on that page</> : null}
         </span>
       </div>
+      {spending && spending !== '…' && <div role="alert" className="error" style={{ marginTop: 6, fontSize: 12.5 }}>{spending}</div>}
     </div>
   );
 }
