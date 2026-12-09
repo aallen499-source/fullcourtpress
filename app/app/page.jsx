@@ -4201,7 +4201,10 @@ export default function AppHome() {
                         <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                       </svg>
                       <span>
-                        {r.coach.kind === 'staff' ? 'Program contact' : 'Coach name'} and address on the Athlete plan
+                        {/* Not "coach and address": on every plan, Add to roster
+                            suggests this school's coach. What the plan adds is
+                            all of them at once. */}
+                        Every coach’s address at a glance on the Athlete plan
                         {' · '}
                         <span className="cf-locked-link">See plans</span>
                       </span>
