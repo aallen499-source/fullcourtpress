@@ -75,6 +75,9 @@ ok('one coach opened a profile, one questionnaire', lw.coachesOpenedAProfile ===
 ok('the week before is counted on its own', facts.athleteActivity.weekBefore.schoolsAdded === 1 && facts.athleteActivity.weekBefore.coachEmailsLogged === 1);
 ok('money from Stripe: one purchase, a playbook, $98 in, one cancel', facts.money.newPurchases === 1 && facts.money.playbookSales === 1 && facts.money.moneyInDollars === 98 && facts.money.cancellations === 1);
 ok('paying now counts payers, not the gift', facts.money.payingNow === 1 && facts.money.giftsActive === 1 && facts.money.giftsEnd === 'Monday, December 21');
+ok('gift check-in drafts begin Sunday, December 13 (not Saturday)', facts.money.giftCheckInDrafts === 'began Sunday, December 13, 4 a morning', facts.money.giftCheckInDrafts);
+ok('the automatic gift email goes Saturday, December 19', facts.money.giftEndingEmail === 'goes out on its own Saturday, December 19', facts.money.giftEndingEmail);
+ok('the morning drafts start date is given', facts.outreach.morningDraftsBegan === 'Tuesday, December 8, after this week' || facts.outreach.morningDraftsBegan === 'Tuesday, December 8', facts.outreach.morningDraftsBegan);
 ok('notes and drafts', facts.outreach.notesSentByKind.gift === 1 && facts.outreach.notesSentByKind.list === 1 && facts.outreach.draftsSent === 1);
 ok('Claude cost is in dollars', facts.outreach.claudeCostDollars === 0.05, facts.outreach.claudeCostDollars);
 ok('camps added last week and upcoming', facts.camps.addedLastWeek === 1 && facts.camps.upcoming === 2);
@@ -106,7 +109,9 @@ ok('an empty read is an error', /incomplete/.test(threw));
 ok('the instructions have no dash and today\'s prices', !/[–—]/.test(READ_SYSTEM_PROMPT) && /\$79 a year or \$12 a month/.test(READ_SYSTEM_PROMPT) && /\$39 for 4 months/.test(READ_SYSTEM_PROMPT));
 ok('the instructions forbid guessing at traffic', /like site traffic/.test(READ_SYSTEM_PROMPT));
 
-const { SERIAL_COMMA } = await import('../lib/list-note-writer.js');
+const { SERIAL_COMMA, hasSerialComma } = await import('../lib/list-note-writer.js');
+ok('a date is not a list (the second Dec 8 false alarm)', !hasSerialComma('13 gifts end Monday, December 21, and 10 lists are stalled.') && !hasSerialComma('It ends December 21, 2026, and then renews.'));
+ok('a real list next to a date is still flagged', hasSerialComma('On Monday, December 21, email Utah, BYU, and UCLA.'));
 ok('a real serial comma is flagged', SERIAL_COMMA.test('Questionnaires at Ole Miss, Utah, and UCLA.') && SERIAL_COMMA.test('dream, target, and safety'));
 ok('her own style is not', !SERIAL_COMMA.test('Ole Miss, Utah and UCLA.'));
 ok('a comma joining two sentences is not (the Dec 8 false alarm)', !SERIAL_COMMA.test('In the Marketing Hub, post one Instagram and Skool piece for football recruits walking through sending a first coach email, and link a few camps.'));
