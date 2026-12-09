@@ -21,7 +21,28 @@ import { heartbeatVerdict, strandedSignups } from '@/lib/health-alerts';
 // because a Vercel log nobody opens is how this went unnoticed in the first
 // place.
 
+export const maxDuration = 60;
+
 const SITE = 'https://recruitgrid.app';
+
+// Mondays only: start the business read (lib/weekly-read.js) as its own
+// request. It rides on this noon job rather than the 6 AM one so its Claude
+// call never lands in the same minute as the morning drafts, and Hobby allows
+// only two cron jobs. Never throws and never counts as a health problem; the
+// read reports its own failures in the Vercel log.
+function startMondayRead(request) {
+  try {
+    const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }).format(new Date());
+    if (wd !== 'Mon') return Promise.resolve('not Monday');
+    return Promise.race([
+      fetch(`${SITE}/api/cron/weekly-read`, { headers: { authorization: request.headers.get('authorization') || '' } })
+        .then((r) => `status ${r.status}`),
+      new Promise((resolve) => setTimeout(() => resolve('still running'), 50000)),
+    ]).catch((e) => `not started: ${e?.message || e}`);
+  } catch (e) {
+    return Promise.resolve(`not started: ${e?.message || e}`);
+  }
+}
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'info@recruitgrid.app';
 
 function isAuthorized(request) {
@@ -57,6 +78,7 @@ export async function GET(request) {
   }
 
   const today = new Date().toISOString().slice(0, 10);
+  const mondayRead = startMondayRead(request);
   const problems = [];
   const checks = {};
 
@@ -206,6 +228,7 @@ export async function GET(request) {
   }
 
   if (!problems.length) {
+    checks.weeklyRead = await mondayRead;
     return Response.json({ ok: true, checks });
   }
 
@@ -219,5 +242,6 @@ export async function GET(request) {
     ]
   );
 
+  checks.weeklyRead = await mondayRead;
   return Response.json({ ok: false, problems: problems.length, checks, mail });
 }

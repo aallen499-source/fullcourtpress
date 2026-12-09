@@ -251,6 +251,108 @@ function ListSection({ people, ready, limit, onReply }) {
   );
 }
 
+// The Monday business read (lib/weekly-read.js): last week's numbers written
+// up with two or three moves. Written each Monday around noon Pacific, or now.
+function WeeklyRead({ weekly, ready }) {
+  const [state, setState] = useState('idle');
+  const [note, setNote] = useState('');
+
+  async function writeNow() {
+    setState('working');
+    setNote('This takes about half a minute.');
+    try {
+      const res = await fetch('/api/outreach/weekly-read', { method: 'POST' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setState('idle');
+        return setNote(json.error || `Failed (${res.status}).`);
+      }
+      setNote('Written. Reloading...');
+      window.location.reload();
+    } catch (e) {
+      setState('idle');
+      setNote(e.message || 'Could not reach the server.');
+    }
+  }
+
+  const button = (
+    <div className={styles.actions}>
+      <button className={styles.ghost} onClick={writeNow} disabled={state === 'working'}>
+        {state === 'working' ? 'Writing...' : weekly ? 'Write it again' : 'Write it now'}
+      </button>
+      {note && <span className={styles.note}>{note}</span>}
+    </div>
+  );
+
+  if (!ready) {
+    return (
+      <section className={`${styles.section} ${styles.readBox}`}>
+        <h2 className={styles.h2}>Monday read</h2>
+        <p className={styles.empty}>Waiting on the weekly_reads table (supabase/79-weekly-reads.sql).</p>
+      </section>
+    );
+  }
+  if (!weekly) {
+    return (
+      <section className={`${styles.section} ${styles.readBox}`}>
+        <h2 className={styles.h2}>Monday read</h2>
+        <p className={styles.blurb}>
+          Last week in plain English, with two or three moves for this week. It is written every
+          Monday around noon Pacific and emailed to you.
+        </p>
+        {button}
+      </section>
+    );
+  }
+
+  const { read } = weekly;
+  return (
+    <section className={`${styles.section} ${styles.readBox}`}>
+      <div className={styles.readHead}>
+        <h2 className={styles.h2}>Monday read</h2>
+        <span className={styles.meta}>{weekly.label}</span>
+      </div>
+      <p className={styles.readHeadline}>{read.headline}</p>
+
+      <div className={styles.readLabel}>What happened</div>
+      <ul className={styles.readList}>
+        {read.happened.map((t) => <li key={t}>{t}</li>)}
+      </ul>
+
+      <div className={styles.readLabel}>What it means</div>
+      <p className={styles.readText}>{read.means}</p>
+
+      <div className={styles.readLabel}>This week</div>
+      <ol className={styles.readList}>
+        {read.moves.map((m) => (
+          <li key={m.move}>
+            {m.move}
+            <div className={styles.readWhy}>{m.why}</div>
+          </li>
+        ))}
+      </ol>
+
+      {weekly.names.map((t) => <p key={t} className={styles.readWhy}>{t}</p>)}
+      {weekly.warnings.length > 0 && (
+        <p className={styles.foundWarn}>Check: {weekly.warnings.join(' ')}</p>
+      )}
+
+      <details className={styles.readNumbers}>
+        <summary>The numbers</summary>
+        <dl>
+          {weekly.numbers.map(([k, v]) => (
+            <div key={k} className={styles.readRow}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      {button}
+    </section>
+  );
+}
+
 // Somebody wrote back. She picks who, pastes their email and gets a draft
 // answer built from that account (/api/outreach/reply). Nothing is sent from
 // here: she copies it into her reply in Mail so it stays in their thread.
@@ -396,7 +498,7 @@ function ReplyHelper({ accounts, open, setOpen, who, setWho, boxRef }) {
   );
 }
 
-export default function OutreachClient({ list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], limit }) {
+export default function OutreachClient({ weekly = null, weeklyReady = false, list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], limit }) {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyWho, setReplyWho] = useState('');
   const replyRef = useRef(null);
@@ -418,6 +520,8 @@ export default function OutreachClient({ list = [], giftEnd = [], accounts = [],
           have done the work and hit a wall and people who paid and never started. Every draft is
           editable. Nothing goes out until you press send twice.
         </p>
+
+        <WeeklyRead weekly={weekly} ready={weeklyReady} />
 
         <ReplyHelper
           accounts={accounts}

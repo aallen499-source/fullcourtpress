@@ -6,6 +6,7 @@ import OutreachClient from './OutreachClient';
 import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
 import { describeFacts } from '@/lib/list-check';
 import { describeGiftFacts } from '@/lib/gift-notes';
+import { numbersForPage, describeDetails } from '@/lib/weekly-read';
 
 export const metadata = { title: 'Outreach', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -64,7 +65,7 @@ where id = '${user.id}';`}
   }
 
   const recent = daysAgo(3);
-  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }] =
+  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }, { data: reads }] =
     await Promise.all([
       admin.from('profiles').select('id, name, login_email, public_published, created_at, is_owner, role'),
       admin.from('coaches').select('user_id, status'),
@@ -77,6 +78,11 @@ where id = '${user.id}';`}
         .select('id, user_id, created_at, status, decided_at, subject, body, facts, warnings')
         .or(`status.eq.draft,and(status.eq.sent,decided_at.gte."${recent}")`)
         .order('created_at', { ascending: false }),
+      // The latest Monday business read (lib/weekly-read.js). Null, not an
+      // error, until supabase/79-weekly-reads.sql has been run.
+      admin.from('weekly_reads')
+        .select('label, created_at, read, facts, details, warnings')
+        .order('created_at', { ascending: false }).limit(1),
     ]);
 
   const coachCount = new Map();
@@ -221,8 +227,20 @@ where id = '${user.id}';`}
     .map((p) => ({ id: p.id, name: p.name || '', email: p.login_email || '' }))
     .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
 
+  const latestRead = reads?.[0] || null;
+  const weekly = latestRead && {
+    label: latestRead.label,
+    written: latestRead.created_at,
+    read: latestRead.read,
+    warnings: latestRead.warnings || [],
+    numbers: numbersForPage(latestRead.facts),
+    names: describeDetails(latestRead.details),
+  };
+
   return (
     <OutreachClient
+      weekly={weekly}
+      weeklyReady={!!reads}
       list={list}
       giftEnd={giftEnd}
       accounts={accounts}

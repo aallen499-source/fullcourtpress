@@ -57,6 +57,22 @@
 .done { font-size: 13.5px; font-weight: 600; color: #6fcf8e; }
 .note { font-size: 13px; color: var(--gold, #d4af37); line-height: 1.5; }
 
+/* The Monday read. */
+.readBox { border: 1px solid var(--line, #2a2a30); border-radius: 12px; padding: 16px 18px 18px; background: var(--card, #141418); }
+.readHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.readHeadline { font-size: 16px; line-height: 1.5; color: var(--fg, #f5f5f5); font-weight: 600; margin: 8px 0 14px; }
+.readLabel { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sub, #9aa0a6); margin: 14px 0 6px; }
+.readList { margin: 0; padding-left: 20px; font-size: 14.5px; line-height: 1.6; color: var(--fg, #f5f5f5); }
+.readList li { margin-bottom: 6px; }
+.readText { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--fg, #f5f5f5); }
+.readWhy { font-size: 13px; line-height: 1.5; color: var(--sub, #9aa0a6); margin: 2px 0 0; }
+.readNumbers { margin: 16px 0 12px; font-size: 13px; color: var(--sub, #9aa0a6); }
+.readNumbers summary { cursor: pointer; font-weight: 600; }
+.readNumbers dl { margin: 10px 0 0; }
+.readRow { display: flex; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line, #2a2a30); }
+.readRow dt { flex: 0 0 190px; }
+.readRow dd { margin: 0; color: var(--fg, #f5f5f5); }
+
 /* The reply helper: a slim strip until it's opened. */
 .replyBox { border: 1px solid var(--line, #2a2a30); border-radius: 12px; padding: 16px 18px 18px; background: var(--card, #141418); }
 .replyHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
@@ -67,6 +83,8 @@
 
 @media (max-width: 560px) {
   .replyHead { flex-direction: column; gap: 10px; }
+  .readRow { flex-direction: column; gap: 2px; }
+  .readRow dt { flex: none; }
   .replied { margin-left: 0; }
   .head { flex-direction: column; gap: 10px; }
   .actions { gap: 6px; }
