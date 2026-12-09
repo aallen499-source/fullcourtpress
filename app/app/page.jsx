@@ -11,12 +11,8 @@ import InstallPrompt from './InstallPrompt';
 import PushToggle from './PushToggle';
 import SetupWizard from './SetupWizard';
 import PhotoCropper from './PhotoCropper';
-import {
-  SPORT_FINDER_OPTIONS,
-  schoolsForSport,
-  countsForSport,
-} from '@/lib/college-sports-data';
-import { danceSchools, danceCounts } from '@/lib/college-dance-data';
+import { schoolsForSport } from '@/lib/college-sports-data';
+import { danceSchools } from '@/lib/college-dance-data';
 import { SCHOOL_STATES } from '@/lib/college-states';
 import { QUESTIONNAIRES } from '@/lib/questionnaires';
 import { isShowcase, isListable, namedPrograms } from '@/lib/showcases';
@@ -33,6 +29,8 @@ import { hasPaidAccess, isGiftPlan, isFixedTerm } from '@/lib/plan-access';
 import { checkoutUrl, maskEmail } from '@/lib/checkout-link';
 import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } from '@/lib/monthly-checklist';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
+import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender, finderSportForProfile, mergeFinderRows, filterFinderRows, divisionChips } from '@/lib/college-finder';
+import { schoolKeys } from '@/lib/coach-finder';
 
 const TABS = [
   { id: 'roster', label: 'Coach Roster' },
@@ -445,9 +443,16 @@ export default function AppHome() {
 
   // College Finder
   const [collegeSearch, setCollegeSearch] = useState('');
-  const [collegeDivision, setCollegeDivision] = useState('D1');
-  const [collegeSport, setCollegeSport] = useState('basketball');
-  const [collegeState, setCollegeState] = useState('all');
+  // College Finder (one tab since Dec 8 2026, with the Coach Finder's
+  // coach line on each row; lib/college-finder.js). Empty division and state
+  // lists mean all. Sport and team are null until picked, so they follow the
+  // profile's sport.
+  const [collegeDivisions, setCollegeDivisions] = useState([]);
+  const [collegeSport, setCollegeSport] = useState(null);
+  const [collegeTeam, setCollegeTeam] = useState(null);
+  const [collegePickedStates, setCollegePickedStates] = useState([]);
+  const [collegeCoaches, setCollegeCoaches] = useState({ key: '', status: 'idle', allowed: false, results: [] });
+  const [collegeAdded, setCollegeAdded] = useState({}); // school -> 'adding' | 'ok' | message
   // Which wall the athlete just hit, so the upgrade prompt can name it.
   const [upgradeReason, setUpgradeReason] = useState(null);
   // Coach Finder strip on the roster (api/coach-finder/count). Null until
@@ -1143,14 +1148,43 @@ export default function AppHome() {
     }
   }
 
-  function quickAddCoachFromCollege(name) {
+  function quickAddCoachFromCollege(name, division) {
     setEditingCoachId(null);
     // The finder already knows the division; carrying it over also tells the
     // staff-directory link whether this can be an NCAA school at all.
-    const level = LEVEL_OPTIONS.includes(collegeDivision) ? collegeDivision : emptyCoachForm.level;
+    const level = LEVEL_OPTIONS.includes(division) ? division : emptyCoachForm.level;
     setCoachForm({ ...emptyCoachForm, name: '', school: name, level });
     setCoachSportOther(false);
     setCoachModalOpen(true);
+  }
+
+  // College Finder, Athlete plans: the row's coach straight onto the roster,
+  // address and all. Goes through /api/coach-finder/add, which inserts with
+  // the athlete's own session so the free plan's ten-coach cap still holds
+  // for grandfathered free accounts. The new row is read back so it shows on
+  // the roster without a reload.
+  async function addFinderCoach(row, sportLabel) {
+    const best = row.coach?.best;
+    if (!best) return;
+    setCollegeAdded((a) => ({ ...a, [row.school]: 'adding' }));
+    const level = LEVEL_OPTIONS.includes(row.division) ? row.division : 'D1';
+    try {
+      const res = await fetch('/api/coach-finder/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ school: row.school, level, sport: sportLabel, name: best.name, email: best.email }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCollegeAdded((a) => ({ ...a, [row.school]: json.error || 'Could not add. Try again.' }));
+        return;
+      }
+      const { data: inserted } = await supabase.from('coaches').select('*').eq('id', json.id).maybeSingle();
+      if (inserted) setCoaches((cs) => [inserted, ...cs.filter((c) => c.id !== inserted.id)]);
+      setCollegeAdded((a) => ({ ...a, [row.school]: 'ok' }));
+    } catch {
+      setCollegeAdded((a) => ({ ...a, [row.school]: 'Could not add. Check your connection.' }));
+    }
   }
 
   // ---------- COMPOSE ----------
@@ -2748,6 +2782,40 @@ export default function AppHome() {
       .catch(() => {});
     return () => { gone = true; };
   }, [loading, role, activeTab, rosterHasThree, finderStripHidden, finderTeaser]);
+  // College Finder's coach lines: one sport and team at a time, fetched when
+  // the tab is open. The answer says whether this account gets names and
+  // addresses (Athlete plans, owner, accounts from before Nov 11) or only
+  // which schools have one.
+  const cfSport = finderSport(collegeSport ?? finderSportForProfile(profile?.sport));
+  const cfTeam = collegeTeam ?? (genderOfText(profile?.sport) || '');
+  const cfCoachKey = cfSport.coach ? `${cfSport.coach}|${coachGender(cfSport, cfTeam)}` : '';
+  useEffect(() => {
+    if (loading || activeTab !== 'college' || !cfCoachKey || collegeCoaches.key === cfCoachKey) return;
+    let gone = false;
+    const [sport, gender] = cfCoachKey.split('|');
+    fetch(`/api/college-coaches?${new URLSearchParams({ sport, gender })}`, { cache: 'no-store' })
+      .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => {
+        if (!gone) setCollegeCoaches({ key: cfCoachKey, status: ok ? 'done' : 'error', allowed: !!j.allowed, results: ok ? j.results || [] : [] });
+      })
+      .catch(() => { if (!gone) setCollegeCoaches({ key: cfCoachKey, status: 'error', allowed: false, results: [] }); });
+    return () => { gone = true; };
+  }, [loading, activeTab, cfCoachKey, collegeCoaches.key]);
+
+  // /app?tab=college and friends: open that tab once the account has loaded.
+  // The old /app/finder page forwards here. The parameter is dropped from the
+  // address bar first, so a refresh lands where the family left off.
+  useEffect(() => {
+    if (loading) return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (!tab) return;
+    params.delete('tab');
+    const rest = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : ''));
+    if (TABS.some((t) => t.id === tab)) setTimeout(() => setActiveTab(tab), 0);
+  }, [loading]);
+
   const hideFinderStrip = () => {
     setFinderStripHidden(true);
     try { window.localStorage.setItem('rg-finder-strip-until', String(Date.now() + 14 * 86400000)); } catch { /* fine */ }
@@ -2960,63 +3028,48 @@ export default function AppHome() {
     s.conference || '',
   ]);
 
-  // Raw rows for the current sport + division, before search or state filter.
-  // Every dataset returns [name, div, x, state, conf] except basketball D1,
-  // whose rows are [name, conference] with no state at all.
-  const collegeBaseRows = (() => {
-    if (collegeSport === 'dance') return danceSchools(collegeDivision);
-    if (collegeSport !== 'basketball') return schoolsForSport(collegeSport, collegeDivision);
-    if (collegeDivision === 'D1') {
+  // College Finder rows. The school list for the sport (every division; the
+  // chips filter), joined to the coach lines by school name. Basketball D1
+  // rows are [name, conference] with no state, and many D3/JUCO rows leave
+  // the state blank, so the state falls back to the derived lookup.
+  const cfStateOf = (name, st) => (st || '').trim() || SCHOOL_STATES[name] || '';
+  const cfFromRow = (r) => ({ school: r[0], division: r[1], state: cfStateOf(r[0], r[3]), conference: r[4] || '' });
+  // Each list school's staff page, the key that joins it to its coach line.
+  const cfWithPage = (r) => ({ ...r, staffUrl: staffDirectoryFor(r.school, { state: r.state, level: r.division }) });
+  const cfListRows = currentTab !== 'college' ? [] : cfListFor().map(cfWithPage);
+  function cfListFor() {
+    if (cfSport.list === 'basketball') {
       return [
-        ...D1_SCHOOLS,
-        ...approvedAsRows.filter((s) => s[1] === 'D1').map((s) => [s[0], s[4]]),
+        ...D1_SCHOOLS.map((r) => ({ school: r[0], division: 'D1', state: cfStateOf(r[0]), conference: r[1] || '' })),
+        ...[...D2_SCHOOLS, ...D3_JUCO_SCHOOLS, ...approvedAsRows].map(cfFromRow),
       ];
     }
-    return [...D2_SCHOOLS, ...D3_JUCO_SCHOOLS, ...approvedAsRows].filter((s) => s[1] === collegeDivision);
-  })();
-
-  // State for a row: the dataset's own column when it has one, otherwise the
-  // derived lookup. Basketball D1 rows are [name, conference] with no state at
-  // all, and most D3/JUCO rows leave it blank, so without the fallback the
-  // State filter simply never appeared for the biggest sport.
-  const stateOf = (r) => ((r[3] || '').trim() || SCHOOL_STATES[r[0]] || '');
-
-  const collegeStates = [
-    ...new Set(collegeBaseRows.map(stateOf).filter(Boolean)),
-  ].sort();
-
-  const collegeResults = (() => {
-    const q = collegeSearch.trim().toLowerCase();
-    // Conference sits at index 4 normally, but index 1 on the two-element
-    // basketball-D1 rows — so pick by shape to keep conference search working.
-    const matches = (r) => {
-      if (!q) return true;
-      const conf = r.length <= 2 ? r[1] : r[4];
-      return (
-        (r[0] || '').toLowerCase().includes(q) ||
-        stateOf(r).toLowerCase().includes(q) ||
-        (conf || '').toLowerCase().includes(q)
-      );
-    };
-    let rows = collegeBaseRows;
-    // Guard on includes() so a state left selected from a previous sport
-    // doesn't zero the list when you switch to one that lacks it.
-    if (collegeState !== 'all' && collegeStates.includes(collegeState)) {
-      rows = rows.filter((r) => stateOf(r) === collegeState);
-    }
-    return rows.filter(matches);
-  })();
-
-  // Basketball's numbers are hand-counted and D2 is knowingly partial, so they
-  // stay as written; every other sport can count its own rows.
-  const collegeCounts =
-    collegeSport === 'basketball'
-      ? null
-      : collegeSport === 'dance'
-        ? danceCounts()
-        : countsForSport(collegeSport);
-  const collegeSportLabel =
-    (SPORT_FINDER_OPTIONS.find(([v]) => v === collegeSport) || [, 'Basketball'])[1];
+    if (cfSport.list === 'dance') return FINDER_DIVISIONS.flatMap((d) => danceSchools(d)).map(cfFromRow);
+    if (cfSport.list) return FINDER_DIVISIONS.flatMap((d) => schoolsForSport(cfSport.list, d)).map(cfFromRow);
+    return [];
+  }
+  const cfCoachesReady = !cfCoachKey || collegeCoaches.key === cfCoachKey;
+  const cfAllRows = currentTab !== 'college' ? [] : mergeFinderRows(cfListRows, cfCoachesReady ? collegeCoaches.results : []);
+  // A state left picked from another sport stays a chip (so it can be
+  // removed) but stops filtering once no row has it.
+  const cfStatesHere = [...new Set(cfAllRows.map((r) => r.state).filter(Boolean))].sort();
+  const cfRows = filterFinderRows(cfAllRows, {
+    divisions: collegeDivisions,
+    states: collegePickedStates.filter((st) => cfStatesHere.includes(st)),
+    search: collegeSearch,
+  });
+  const cfWithCoach = cfRows.filter((r) => r.coach).length;
+  const cfAllowed = cfCoachesReady && collegeCoaches.allowed;
+  // The roster's own spelling of each school, plus every coach address on
+  // it, so a row can say it is already there.
+  const cfRosterSchools = new Set(coaches.flatMap((c) => schoolKeys(c.school)));
+  const cfRosterEmails = new Set(coaches.map((c) => String(c.email || '').trim().toLowerCase()).filter(Boolean));
+  // What the roster's sport field gets for a coach added from here.
+  const cfRosterSport =
+    finderSportForProfile(profile?.sport) === cfSport.value && profile?.sport
+      ? profile.sport
+      : cfSport.label.replace(/^(.*) \((Girls|Boys)\)$/, '$2 $1');
+  const cfChecked = (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
 
   async function submitSchoolSuggestion(e) {
     e.preventDefault();
@@ -3306,7 +3359,7 @@ export default function AppHome() {
                   Team
                 </button>
               )}
-              <Link className="menu-item" href="/app/finder" onClick={() => setAccountMenuOpen(false)}>Coach Finder</Link>
+              <button type="button" className="menu-item" onClick={() => { setActiveTab('college'); setAccountMenuOpen(false); }}>Coach Finder</button>
               <Link className="menu-item" href="/resources" onClick={() => setAccountMenuOpen(false)}>
                 Resources
               </Link>
@@ -3528,7 +3581,7 @@ export default function AppHome() {
                 </div>
                 <div className="finder-strip-actions">
                   {finderTeaser.allowed ? (
-                    <Link className="btn gold small" href="/app/finder">Open Coach Finder →</Link>
+                    <button type="button" className="btn gold small" onClick={() => setActiveTab('college')}>Open Coach Finder →</button>
                   ) : (
                     <button type="button" className="btn gold small" onClick={() => setUpgradeReason('finder')}>See plans</button>
                   )}
@@ -3982,110 +4035,204 @@ export default function AppHome() {
       )}
 
       {/* ---------- COLLEGE FINDER ---------- */}
+      {/* One tab since Dec 8 2026: the school list everyone browses, with the
+          Coach Finder's coach line on each row. The Athlete plans see the
+          coach, the address and the date it was read; everyone else sees
+          that a row has one, and Add to roster works as it always has. */}
       {currentTab === 'college' && (
         <>
           <div className="panel-head">
-            <h2>College Finder: {collegeSportLabel}</h2>
+            <h2>College Finder <span className="cf-sport">· {cfSport.label}</span></h2>
           </div>
-          {collegeSport === 'basketball' ? (
-            <div className="banner">
-              <b>What&apos;s in here:</b> 1,577+ programs across D1, D2, D3, NAIA, and JUCO. D2&apos;s list isn&apos;t
-              complete yet. Some states aren&apos;t covered. Conference realignment happens constantly. Confirm on
-              the school&apos;s athletics site before you rely on it in an email.
+          <details className="cf-how">
+            <summary>
+              {cfSport.coach ? 'From each school’s own staff page, dated.' : 'Collected by hand from each team’s own page.'}{' '}
+              <span className="cf-how-link">How this list is made</span>
+            </summary>
+            <div className="cf-how-body">
+              <p>
+                <b>Schools.</b>{' '}
+                {cfSport.list === 'basketball'
+                  ? 'Hand-collected lists for D1, D2, D3, NAIA and JUCO, plus every school whose staff page we have read for basketball. D2 is still partial and conferences change, so confirm on the school’s athletics site before you rely on it in an email.'
+                  : cfSport.list === 'dance'
+                    ? 'College dance programs with each squad’s own name, so you can search a team name as easily as a school. Collected by hand from official team pages, so it is deepest on D1 and is not complete. Dance has no federal filing to check it against, so confirm on the school’s own page.'
+                    : cfSport.list
+                      ? 'Every college that reported this sport in the U.S. Department of Education’s 2024 Equity in Athletics filing, plus any school whose staff page lists a coach for it. The filing is self-reported and from 2024, and programs do get cut, so confirm on the school’s athletics site.'
+                      : 'Every college whose own staff page lists a coach for this sport with an email address. A school we can’t place in a division shows as NCAA, division not listed.'}
+              </p>
+              {cfSport.coach && (
+                <p>
+                  <b>Coach lines.</b> Read from each school’s own staff page, with the date we checked it. One
+                  contact per school: the recruiting coordinator when the page lists one, otherwise the head
+                  coach, or a program contact when no coach address is published. Coaches change jobs, so
+                  check the date. The coach lines are Coach Finder, part of the Athlete plans. On every plan,
+                  a school you add to your roster shows its coach’s address on the roster card when we have one.
+                </p>
+              )}
             </div>
-          ) : collegeSport === 'dance' ? (
-            <div className="banner">
-              <b>What&apos;s in here:</b> 142 college dance programs, with each squad&apos;s own name so you can
-              search &ldquo;Tiger Paws&rdquo; as easily as &ldquo;Auburn&rdquo;. Collected by hand from official team
-              pages, so it&apos;s deeper on D1 than anywhere else and isn&apos;t exhaustive. Dance sits outside the
-              NCAA&apos;s sponsored sports, so there&apos;s no federal filing to check it against. Treat this as a
-              starting list and confirm on the school&apos;s own page.
-            </div>
-          ) : (
-            <div className="banner">
-              <b>What&apos;s in here:</b> every college that reported fielding this sport in the U.S. Department of
-              Education&apos;s 2024 Equity in Athletics filing. It&apos;s the real sponsorship list, not a guess, but
-              it&apos;s from 2024, it&apos;s self-reported, and it carries no conference. Programmes do get cut, so
-              confirm on the school&apos;s athletics site before you rely on it in an email.
-            </div>
-          )}
-          <div className="field-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', marginBottom: 14 }}>
-            <div className="field">
-              <label>Search school or conference</label>
-              <input value={collegeSearch} onChange={(e) => setCollegeSearch(e.target.value)} placeholder="School, state, or conference" />
-            </div>
-            <div className="field">
-              <label>Sport</label>
-              <select value={collegeSport} onChange={(e) => setCollegeSport(e.target.value)}>
-                {SPORT_FINDER_OPTIONS.map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
+          </details>
+
+          <div className="cf-panel">
+            <div className={`cf-top${cfSport.team ? '' : ' cf-top-two'}`}>
+              <input
+                value={collegeSearch}
+                onChange={(e) => setCollegeSearch(e.target.value)}
+                placeholder="Search school or conference"
+                aria-label="Search school or conference"
+              />
+              <select aria-label="Sport" value={cfSport.value} onChange={(e) => setCollegeSport(e.target.value)}>
+                {FINDER_SPORTS.map((sp) => (
+                  <option key={sp.value} value={sp.value}>{sp.label}</option>
                 ))}
               </select>
+              {cfSport.team && (
+                <select aria-label="Team" value={cfTeam} onChange={(e) => setCollegeTeam(e.target.value)}>
+                  <option value="">Either team</option>
+                  <option value="women">Women’s</option>
+                  <option value="men">Men’s</option>
+                </select>
+              )}
             </div>
-            {/* Basketball D1 rows carry no state, so this hides there rather
-                than showing an empty control. Every other view has states. */}
-            {collegeStates.length > 0 && (
-              <div className="field">
-                <label>State</label>
-                <select value={collegeState} onChange={(e) => setCollegeState(e.target.value)}>
-                  <option value="all">All states</option>
-                  {collegeStates.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
+            <div className="cf-chips">
+              <span className="cf-lab">Division</span>
+              {divisionChips(cfAllRows).map((d) => {
+                const on = collegeDivisions.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`cf-chip${on ? ' on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => setCollegeDivisions((cur) => (on ? cur.filter((x) => x !== d) : [...cur, d]))}
+                  >
+                    {d === 'NCAA' ? 'NCAA, division not listed' : d}
+                  </button>
+                );
+              })}
+              <span className="cf-lab cf-lab-gap">States</span>
+              {collegePickedStates.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  className="cf-chip on"
+                  aria-label={`Remove ${st}`}
+                  onClick={() => setCollegePickedStates((cur) => cur.filter((x) => x !== st))}
+                >
+                  {st} ×
+                </button>
+              ))}
+              {cfStatesHere.some((st) => !collegePickedStates.includes(st)) && (
+                <select
+                  className="cf-addstate"
+                  value=""
+                  aria-label="Add a state"
+                  onChange={(e) => {
+                    const st = e.target.value;
+                    if (st) setCollegePickedStates((cur) => (cur.includes(st) ? cur : [...cur, st]));
+                  }}
+                >
+                  <option value="">+ Add state</option>
+                  {cfStatesHere.filter((st) => !collegePickedStates.includes(st)).map((st) => (
+                    <option key={st} value={st}>{st}</option>
                   ))}
                 </select>
-              </div>
-            )}
-            <div className="field">
-              <label>Division</label>
-              <select value={collegeDivision} onChange={(e) => setCollegeDivision(e.target.value)}>
-                {[
-                  ['D1', 'Division I', 'full list'],
-                  ['D2', 'Division II', '232 programs, partial'],
-                  ['D3', 'Division III', '371 programs'],
-                  ['NAIA', 'NAIA', '233 programs'],
-                  ['JUCO', 'JUCO / NJCAA', '376 programs'],
-                ].map(([val, label, basketballNote]) => (
-                  <option key={val} value={val}>
-                    {label} ({collegeCounts ? `${collegeCounts[val]} programs` : basketballNote})
-                  </option>
-                ))}
-              </select>
+              )}
             </div>
           </div>
 
           <div className="panel-head" style={{ marginBottom: 10 }}>
-            <div className="hint" style={{ marginBottom: 0 }}>{collegeResults.length} programs</div>
+            <div className="cf-countline">
+              <b className="cf-count">{cfRows.length.toLocaleString('en-US')}</b> {cfRows.length === 1 ? 'program' : 'programs'}
+              {cfSport.coach && !cfCoachesReady && <span> · loading coach lines…</span>}
+              {cfSport.coach && cfCoachesReady && collegeCoaches.status === 'error' && (
+                <span>
+                  {' '}· coach lines did not load.{' '}
+                  <button type="button" className="link-btn" onClick={() => setCollegeCoaches((c) => ({ ...c, key: '' }))}>Try again</button>
+                </span>
+              )}
+              {cfSport.coach && cfCoachesReady && collegeCoaches.status === 'done' && cfWithCoach > 0 && (
+                <span> · <b>{cfWithCoach.toLocaleString('en-US')}</b> with a coach address</span>
+              )}
+            </div>
             <button className="btn gold" onClick={() => setSuggestSchoolOpen(true)}>
               + Suggest a School
             </button>
           </div>
-          {collegeResults.slice(0, 200).map((row) => (
-            <div key={row[0]} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
-              <div>
-                <span style={{ fontWeight: 700, fontSize: 14 }}>{row[0]}</span>{' '}
-                <span className="merge-tag">{collegeDivision === 'D1' ? row[1] : row[1]}</span>
+
+          {cfRows.slice(0, 200).map((r) => {
+            const best = cfAllowed ? r.coach?.best : null;
+            const level = FINDER_DIVISIONS.includes(r.division) ? r.division : '';
+            const staffPage = r.coach?.sourceUrl || r.staffUrl || staffDirectoryFor(r.school, { state: r.state, level: level || 'D1' });
+            const onRoster = schoolKeys(r.school).some((k) => cfRosterSchools.has(k));
+            const coachOnRoster = best && cfRosterEmails.has(String(best.email || '').toLowerCase());
+            const added = collegeAdded[r.school];
+            return (
+              <div className="cf-row" key={`${r.school}|${r.state}`}>
+                <div className="cf-school">
+                  <div className="cf-name">{r.school}</div>
+                  <div className="cf-meta">
+                    {[r.state, r.division === 'NCAA' ? 'NCAA' : r.division, r.conference].filter(Boolean).join(' · ')}
+                    {staffPage && (
+                      <>
+                        {' · '}
+                        <a className="cf-src" href={staffPage} target="_blank" rel="noopener noreferrer" title="The school’s staff directory">
+                          Staff page ↗
+                        </a>
+                      </>
+                    )}
+                    {onRoster && <span className="cf-onlist"> · on your roster</span>}
+                  </div>
+                </div>
+                <div className="cf-coach">
+                  {best ? (
+                    <>
+                      <div className="cf-who">
+                        {best.kind === 'staff' && <span className="cf-staffnote">Program contact: </span>}
+                        <b>{best.name}</b>
+                        {best.title ? <span className="cf-title"> · {best.title}</span> : null}
+                      </div>
+                      <div className="cf-email">{best.email}</div>
+                      {r.coach.checkedAt && <div className="cf-when">checked {cfChecked(r.coach.checkedAt)}</div>}
+                    </>
+                  ) : r.coach && cfCoachesReady && !cfAllowed ? (
+                    <button type="button" className="cf-locked" onClick={() => setUpgradeReason('finder')}>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="5" y="11" width="14" height="10" rx="2" />
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                      </svg>
+                      <span>
+                        {r.coach.kind === 'staff' ? 'Program contact' : 'Coach name'} and address on the Athlete plan
+                        {' · '}
+                        <span className="cf-locked-link">See plans</span>
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
+                <div className="cf-act">
+                  {coachOnRoster || added === 'ok' ? (
+                    <span className="cf-added">On roster ✓</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={best ? 'btn gold small' : 'btn ghost small'}
+                      disabled={added === 'adding'}
+                      onClick={() => (best ? addFinderCoach(r, cfRosterSport) : quickAddCoachFromCollege(r.school, level))}
+                    >
+                      {added === 'adding' ? 'Adding…' : 'Add to roster'}
+                    </button>
+                  )}
+                  {added && added !== 'ok' && added !== 'adding' && <div className="cf-err">{added}</div>}
+                </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                {(() => {
-                  const dir = staffDirectoryFor(row[0], { state: stateOf(row), level: collegeDivision });
-                  return dir ? (
-                    <a className="staff-link" href={dir} target="_blank" rel="noopener noreferrer" title="Staff directory: names and emails">
-                      Coaches ↗
-                    </a>
-                  ) : null;
-                })()}
-                <button className="btn ghost small" onClick={() => quickAddCoachFromCollege(row[0])}>
-                  + Add Coach
-                </button>
-              </div>
+            );
+          })}
+          {cfRows.length > 200 && (
+            <div className="hint" style={{ marginTop: 10 }}>
+              Showing the first 200 of {cfRows.length.toLocaleString('en-US')}. Pick a state or division to narrow it.
             </div>
-          ))}
-          {collegeResults.length > 200 && (
-            <div className="hint" style={{ marginTop: 10 }}>Showing the first 200 matches. Narrow your search to see more.</div>
+          )}
+          {cfRows.length === 0 && cfCoachesReady && (
+            <div className="hint" style={{ marginTop: 10 }}>No programs match. Try another state or division, or clear the search.</div>
           )}
         </>
       )}
