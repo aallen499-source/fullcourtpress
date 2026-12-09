@@ -1,4 +1,5 @@
-// The morning list check (added 2026-12-08). See lib/list-notes.js.
+// The morning drafts for /outreach (added 2026-12-08): gift check-ins and the
+// list check. See lib/morning-notes.js.
 //
 // Started by /api/cron/daily after its own jobs and heartbeat are done, as its
 // own request, so a slow Claude call can never hold up the reminder emails or
@@ -7,7 +8,7 @@
 // Drafts only. Nothing here sends an email: the notes wait on /outreach.
 
 import { createAdminClient } from '@/lib/supabase-admin';
-import { draftListNotes, DAILY_LIMIT } from '@/lib/list-notes';
+import { draftMorningNotes } from '@/lib/morning-notes';
 
 export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
@@ -28,8 +29,8 @@ export async function GET(request) {
   }
 
   try {
-    const res = await draftListNotes({ admin: createAdminClient(), limit: DAILY_LIMIT, timeoutMs: 45000 });
-    const out = { checked: res.checked, worth: res.worth, drafted: res.drafted, failed: res.failed || [] };
+    // Gift check-ins (lib/gift-notes.js) first, then the list check.
+    const out = await draftMorningNotes({ admin: createAdminClient() });
     console.log(`[cron/list-notes] ${JSON.stringify(out)}`);
     return Response.json(out);
   } catch (err) {

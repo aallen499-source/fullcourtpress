@@ -84,9 +84,9 @@ export async function POST(request) {
     sent_by: me.id,
   });
 
-  // A list check draft (lib/list-notes.js) leaves the queue once it is sent.
-  // The edited text she actually sent is the one in outreach_sends.
-  if (kind === 'list' && noteId) {
+  // A list check or gift check-in draft (list_notes) leaves the queue once it
+  // is sent. The edited text she actually sent is the one in outreach_sends.
+  if ((kind === 'list' || kind === 'gift_end') && noteId) {
     await admin
       .from('list_notes')
       .update({ status: 'sent', decided_at: new Date().toISOString() })

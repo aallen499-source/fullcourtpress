@@ -1,13 +1,16 @@
 // Owner-only actions for the list check drafts on /outreach (added 2026-12-08):
-//   { action: 'draft' }        write up to 3 more drafts now, instead of waiting for the morning
-//   { action: 'skip', id }     set a draft aside; that athlete can come up again in 45 days
+//   { action: 'draft' }        draft now instead of waiting for the morning: any gift
+//                              check-ins that are due, then up to 3 list notes
+//   { action: 'skip', id }     set a draft aside (list notes: that athlete can come up
+//                              again in 45 days; gift notes: no check-in for that gift)
 //
-// Sending goes through /api/outreach like every other note (kind 'list'),
+// Sending goes through /api/outreach like every other note (kind 'list' or
+// 'gift_end'),
 // which marks the draft sent.
 
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { draftListNotes, DAILY_LIMIT } from '@/lib/list-notes';
+import { draftMorningNotes } from '@/lib/morning-notes';
 
 export const maxDuration = 60;
 
@@ -37,8 +40,8 @@ export async function POST(request) {
       return Response.json({ error: 'The Anthropic API key isn’t set up yet (ANTHROPIC_API_KEY in Vercel).' }, { status: 503 });
     }
     try {
-      const res = await draftListNotes({ admin, limit: DAILY_LIMIT, timeoutMs: 45000 });
-      return Response.json({ ok: true, checked: res.checked, worth: res.worth, drafted: res.drafted, failed: res.failed || [] });
+      const res = await draftMorningNotes({ admin });
+      return Response.json({ ok: true, ...res });
     } catch (err) {
       return Response.json({ error: String(err?.message || err) }, { status: 500 });
     }

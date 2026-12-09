@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import Link from 'next/link';
 import styles from './outreach.module.css';
 
@@ -13,7 +13,7 @@ const fmt = (d) =>
     ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
     : '';
 
-function Card({ person, limit }) {
+function Card({ person, limit, onReply }) {
   const [skipped, setSkipped] = useState(false);
   const [subject, setSubject] = useState(person.subject);
   const [body, setBody] = useState(person.body);
@@ -60,8 +60,8 @@ function Card({ person, limit }) {
     }
   }
 
-  // A list check draft set aside. It is kept in list_notes as 'skipped', and
-  // that athlete can come up again in 45 days.
+  // A drafted note set aside. It is kept in list_notes as 'skipped'. A list
+  // check athlete can come up again in 45 days; a gift gets one check-in.
   async function skip() {
     setNote('');
     const res = await fetch('/api/outreach/list-notes', {
@@ -74,10 +74,15 @@ function Card({ person, limit }) {
     setSkipped(true);
   }
 
+  const drafted = person.kind === 'list' || person.kind === 'gift_end';
+
   if (skipped) {
     return (
       <div className={styles.card}>
-        <span className={styles.meta}>Skipped {person.name || person.email}. They can come up again in 45 days.</span>
+        <span className={styles.meta}>
+          Skipped {person.name || person.email}.
+          {person.kind === 'gift_end' ? ' No check-in for this gift.' : ' They can come up again in 45 days.'}
+        </span>
       </div>
     );
   }
@@ -103,7 +108,7 @@ function Card({ person, limit }) {
         </div>
       </div>
 
-      {person.kind === 'list' && (
+      {drafted && (
         <div className={styles.found}>
           {person.who && <div className={styles.foundWho}>{person.who}</div>}
           {person.schools && <div className={styles.foundList}>List: {person.schools}</div>}
@@ -153,18 +158,23 @@ function Card({ person, limit }) {
             >
               Copy
             </button>
-            {person.kind === 'list' && (
+            {drafted && !person.sentAt && (
               <button className={styles.ghost} onClick={skip}>Skip</button>
             )}
           </>
         )}
         {note && state !== 'sent' && <span className={styles.note}>{note}</span>}
+        {onReply && (
+          <button className={`${styles.ghost} ${styles.replied}`} onClick={() => onReply(person)}>
+            They replied
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-function Section({ title, blurb, people, limit, empty }) {
+function Section({ title, blurb, people, limit, empty, onReply }) {
   return (
     <section className={styles.section}>
       <h2 className={styles.h2}>
@@ -174,7 +184,7 @@ function Section({ title, blurb, people, limit, empty }) {
       {people.length === 0 ? (
         <p className={styles.empty}>{empty}</p>
       ) : (
-        people.map((p) => <Card key={p.id} person={p} limit={limit} />)
+        people.map((p) => <Card key={p.noteId || p.id} person={p} limit={limit} onReply={onReply} />)
       )}
     </section>
   );
@@ -182,7 +192,7 @@ function Section({ title, blurb, people, limit, empty }) {
 
 // The morning list check (lib/list-notes.js). Drafted by Claude from the
 // account's own data; she reads, edits and sends, or skips.
-function ListSection({ people, ready, limit }) {
+function ListSection({ people, ready, limit, onReply }) {
   const [state, setState] = useState('idle');
   const [note, setNote] = useState('');
 
@@ -201,7 +211,8 @@ function ListSection({ people, ready, limit }) {
         return setNote(json.error || `Failed (${res.status}).`);
       }
       const failed = json.failed?.length ? ` ${json.failed.length} didn't work: ${json.failed.map((f) => f.error).join('; ')}` : '';
-      setNote(json.drafted ? `Drafted ${json.drafted}. Reloading...${failed}` : `Nobody new is ready for a note today.${failed}`);
+      const waiting = json.gift?.waiting ? ` ${json.gift.waiting} more gift ${json.gift.waiting === 1 ? 'note comes' : 'notes come'} tomorrow morning, or press again.` : '';
+      setNote(json.drafted ? `Drafted ${json.drafted}. Reloading...${failed}${waiting}` : `Nobody new is ready for a note today.${failed}${waiting}`);
       if (json.drafted) window.location.reload();
       else setState('idle');
     } catch (e) {
@@ -227,7 +238,7 @@ function ListSection({ people, ready, limit }) {
       ) : (
         <>
           {people.length === 0 && <p className={styles.empty}>No drafts waiting.</p>}
-          {people.map((p) => <Card key={p.noteId} person={p} limit={limit} />)}
+          {people.map((p) => <Card key={p.noteId} person={p} limit={limit} onReply={onReply} />)}
           <div className={styles.actions}>
             <button className={styles.ghost} onClick={draftMore} disabled={state === 'working'}>
               {state === 'working' ? 'Drafting...' : 'Draft notes now'}
@@ -240,7 +251,163 @@ function ListSection({ people, ready, limit }) {
   );
 }
 
-export default function OutreachClient({ list = [], listReady = false, wall, stalled, gift = [], limit }) {
+// Somebody wrote back. She picks who, pastes their email and gets a draft
+// answer built from that account (/api/outreach/reply). Nothing is sent from
+// here: she copies it into her reply in Mail so it stays in their thread.
+function ReplyHelper({ accounts, open, setOpen, who, setWho, boxRef }) {
+  const [reply, setReply] = useState('');
+  const [wants, setWants] = useState('');
+  const [draft, setDraft] = useState('');
+  const [checks, setChecks] = useState([]);
+  const [state, setState] = useState('idle');
+  const [note, setNote] = useState('');
+
+  const label = (a) => (a.name ? `${a.name} · ${a.email}` : a.email);
+  const typed = who.trim().toLowerCase();
+  const match =
+    accounts.find((a) => label(a).toLowerCase() === typed) ||
+    (typed && accounts.filter((a) => a.email.toLowerCase() === typed || a.name.toLowerCase() === typed).length === 1
+      ? accounts.find((a) => a.email.toLowerCase() === typed || a.name.toLowerCase() === typed)
+      : null);
+
+  async function makeDraft() {
+    setState('working');
+    setNote('This takes about 20 seconds.');
+    setDraft('');
+    setChecks([]);
+    try {
+      const res = await fetch('/api/outreach/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: match?.id, reply, angelaWants: wants }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNote(json.error || `Failed (${res.status}).`);
+        return;
+      }
+      setDraft(json.body);
+      setChecks([json.notesForAngela, ...(json.warnings || [])].filter(Boolean));
+      setNote('');
+    } catch (e) {
+      setNote(e.message || 'Could not reach the server.');
+    } finally {
+      setState('idle');
+    }
+  }
+
+  function clear() {
+    setReply('');
+    setWants('');
+    setDraft('');
+    setChecks([]);
+    setNote('');
+    setWho('');
+  }
+
+  return (
+    <section className={`${styles.section} ${styles.replyBox}`} ref={boxRef}>
+      <div className={styles.replyHead}>
+        <div>
+          <h2 className={styles.h2}>Reply helper</h2>
+          <p className={styles.blurb}>
+            Someone wrote back? Paste their email and get a draft answer built from their account.
+          </p>
+        </div>
+        {!open && (
+          <button className={styles.ghost} onClick={() => setOpen(true)}>Draft an answer</button>
+        )}
+      </div>
+      {open && (
+        <>
+          <label className={styles.label}>Who wrote to you</label>
+          <input
+            className={styles.input}
+            list="rg-reply-accounts"
+            value={who}
+            onChange={(e) => setWho(e.target.value)}
+            placeholder="Start typing a name or email"
+          />
+          <datalist id="rg-reply-accounts">
+            {accounts.map((a) => <option key={a.id} value={label(a)} />)}
+          </datalist>
+
+          <label className={styles.label}>Their email</label>
+          <textarea
+            className={styles.textarea}
+            rows={7}
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            placeholder="Paste what they wrote"
+          />
+          <div className={styles.hint}>
+            Email addresses, phone numbers, links and the quoted thread below their message are
+            taken out before anything is sent to Claude.
+          </div>
+
+          <label className={styles.label}>What you want to say (optional)</label>
+          <input
+            className={styles.input}
+            value={wants}
+            onChange={(e) => setWants(e.target.value)}
+            placeholder="For example: junior colleges count, and suggest two in Texas"
+          />
+
+          <div className={styles.actions}>
+            <button
+              className={styles.send}
+              onClick={makeDraft}
+              disabled={state === 'working' || !match || !reply.trim()}
+            >
+              {state === 'working' ? 'Drafting...' : 'Draft my answer'}
+            </button>
+            <button className={styles.ghost} onClick={clear}>Clear</button>
+            <button className={styles.ghost} onClick={() => setOpen(false)}>Close</button>
+            {who.trim() && !match && <span className={styles.note}>Pick a name from the list.</span>}
+            {note && <span className={styles.note}>{note}</span>}
+          </div>
+
+          {draft && (
+            <div className={styles.replyDraft}>
+              {checks.length > 0 && (
+                <div className={styles.found}>
+                  <div className={styles.foundWarn}>Check before sending: {checks.join(' ')}</div>
+                </div>
+              )}
+              <label className={styles.label}>Your answer</label>
+              <textarea
+                className={styles.textarea}
+                rows={14}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <div className={styles.hint}>
+                Nothing is sent from here. Copy it into your reply in Mail so it stays in the same
+                thread.
+              </div>
+              <div className={styles.actions}>
+                <button className={styles.send} onClick={() => navigator.clipboard?.writeText(draft)}>Copy</button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function OutreachClient({ list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], limit }) {
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyWho, setReplyWho] = useState('');
+  const replyRef = useRef(null);
+
+  // "They replied" on any card opens the helper with that person picked.
+  function onReply(person) {
+    setReplyWho(person.name ? `${person.name} · ${person.email}` : person.email);
+    setReplyOpen(true);
+    replyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   return (
     <main className={styles.wrap}>
       <div className={styles.inner}>
@@ -252,7 +419,27 @@ export default function OutreachClient({ list = [], listReady = false, wall, sta
           editable. Nothing goes out until you press send twice.
         </p>
 
-        <ListSection people={list} ready={listReady} limit={limit} />
+        <ReplyHelper
+          accounts={accounts}
+          open={replyOpen}
+          setOpen={setReplyOpen}
+          who={replyWho}
+          setWho={setReplyWho}
+          boxRef={replyRef}
+        />
+
+        {giftEnd.length > 0 && (
+          <Section
+            title="Gift ending"
+            blurb="Before a gift ends, each family gets a check-in drafted from what they did with the two weeks, 4 a morning. They are best sent 5 or 6 days before the end. The automatic email with the prices and the button still goes out 3 days before the end, so these notes leave both out."
+            people={giftEnd}
+            limit={limit}
+            empty=""
+            onReply={onReply}
+          />
+        )}
+
+        <ListSection people={list} ready={listReady} limit={limit} onReply={onReply} />
 
         {gift.length > 0 && (
           <Section
@@ -261,6 +448,7 @@ export default function OutreachClient({ list = [], listReady = false, wall, sta
             people={gift}
             limit={limit}
             empty=""
+            onReply={onReply}
           />
         )}
 
@@ -270,6 +458,7 @@ export default function OutreachClient({ list = [], listReady = false, wall, sta
           people={wall}
           limit={limit}
           empty="Nobody is near the cap at the moment."
+          onReply={onReply}
         />
 
         <Section
@@ -278,6 +467,7 @@ export default function OutreachClient({ list = [], listReady = false, wall, sta
           people={stalled}
           limit={limit}
           empty="Everyone who has paid has started. Good."
+          onReply={onReply}
         />
       </div>
     </main>

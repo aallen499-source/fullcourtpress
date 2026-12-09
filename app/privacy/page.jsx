@@ -77,7 +77,7 @@ export default function PrivacyPage() {
             <li><b>Vercel:</b> hosts the website itself</li>
             <li><b>Resend:</b> sends the sign-in link emails</li>
             <li><b>Stripe:</b> processes payments for paid plans; we never see or store your card details ourselves</li>
-            <li><b>Anthropic:</b> its AI model, Claude, helps us draft personal notes with advice about your list of schools. It sees your first name, sport, class year, home state, position, height, weight, GPA, intended major and the schools on your list. It never sees your email address, phone number or last name, and Anthropic doesn&apos;t train its models on it</li>
+            <li><b>Anthropic:</b> its AI model, Claude, helps us draft personal notes with advice about your list of schools, and our answers when you write back to us. It sees your first name, sport, class year, home state, position, height, weight, GPA, intended major, the schools on your list and what you&apos;ve done on RecruitGrid lately, like schools added and coaches emailed. When it helps answer an email you sent us, it also sees that email, with email addresses, phone numbers, links and your last name taken out first. We never give it your email address, phone number or last name, and Anthropic doesn&apos;t train its models on any of it</li>
           </ul>
           <p style={{ marginTop: '0.5rem' }}>
             We don&apos;t sell your data, and we don&apos;t share it with recruiting agencies, advertisers, or anyone

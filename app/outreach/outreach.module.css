@@ -57,7 +57,17 @@
 .done { font-size: 13.5px; font-weight: 600; color: #6fcf8e; }
 .note { font-size: 13px; color: var(--gold, #d4af37); line-height: 1.5; }
 
+/* The reply helper: a slim strip until it's opened. */
+.replyBox { border: 1px solid var(--line, #2a2a30); border-radius: 12px; padding: 16px 18px 18px; background: var(--card, #141418); }
+.replyHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.replyHead .blurb { margin-bottom: 0; }
+.replyHead + .label { margin-top: 16px; }
+.replyDraft { margin-top: 18px; }
+.replied { margin-left: auto; }
+
 @media (max-width: 560px) {
+  .replyHead { flex-direction: column; gap: 10px; }
+  .replied { margin-left: 0; }
   .head { flex-direction: column; gap: 10px; }
   .actions { gap: 6px; }
   .send, .ghost { flex: 1 1 auto; text-align: center; }

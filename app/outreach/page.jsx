@@ -5,6 +5,7 @@ import { wallDraft, stalledDraft, FREE_COACH_LIMIT } from '@/lib/outreach';
 import OutreachClient from './OutreachClient';
 import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
 import { describeFacts } from '@/lib/list-check';
+import { describeGiftFacts } from '@/lib/gift-notes';
 
 export const metadata = { title: 'Outreach', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -183,35 +184,48 @@ where id = '${user.id}';`}
     .filter(Boolean)
     .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0) || b.coaches - a.coaches);
 
-  // Drafted each morning by the list check. Her edits happen on the card; what
-  // she actually sends is logged in outreach_sends like every other note.
+  // Drafted each morning: the list check (lib/list-notes.js) and, a week
+  // before a gift ends, the gift check-ins (lib/gift-notes.js, facts.gift).
+  // Her edits happen on the card; what she actually sends is logged in
+  // outreach_sends like every other note.
   const byIdAll = new Map((profiles || []).map((p) => [p.id, p]));
-  const list = (listNotes || [])
+  const drafts = (listNotes || [])
     .map((n) => {
       const p = byIdAll.get(n.user_id);
       if (!p) return null;
-      const row = base(p, 'list');
+      const kind = n.facts?.gift ? 'gift_end' : 'list';
+      const row = base(p, kind);
       const { who, list: schools, found } = describeFacts(n.facts);
       return {
         ...row,
-        kind: 'list',
+        kind,
         noteId: n.id,
         subject: n.subject,
         body: n.body,
         sentAt: n.status === 'sent' ? n.decided_at : null,
         who,
         schools,
-        found,
+        found: kind === 'gift_end' ? [...describeGiftFacts(n.facts.gift), ...found] : found,
         warnings: n.warnings || [],
         drafted: n.created_at,
       };
     })
     .filter(Boolean)
     .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0));
+  const list = drafts.filter((d) => d.kind === 'list');
+  const giftEnd = drafts.filter((d) => d.kind === 'gift_end');
+
+  // For the reply helper's "who wrote to you" box.
+  const accounts = (profiles || [])
+    .filter((p) => !p.is_owner)
+    .map((p) => ({ id: p.id, name: p.name || '', email: p.login_email || '' }))
+    .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
 
   return (
     <OutreachClient
       list={list}
+      giftEnd={giftEnd}
+      accounts={accounts}
       listReady={!!listNotes}
       wall={wall}
       stalled={stalled}
