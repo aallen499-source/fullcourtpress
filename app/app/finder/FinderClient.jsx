@@ -75,13 +75,14 @@ export default function FinderClient({ defaultSport = '', defaultGender = '' }) 
     <main className={styles.wrap}>
       <div className={styles.inner}>
         <Link className={styles.back} href="/app">← Back to RecruitGrid</Link>
-        <h1 className={styles.title}>Coach Finder</h1>
+        <div className={styles.eyebrow}>Athlete plan</div>
+        <h1 className={styles.title}>Coach <span className={styles.goldWord}>Finder</span></h1>
         <p className={styles.lede}>
           One coach per school, with the address the school publishes. Read from each staff page, dated.
           Narrow by state or it&apos;s a long list.
         </p>
 
-        <div className={styles.filters}>
+        <div className={`${styles.filters} ${styles.panel}`}>
           <label className={styles.lab}>Sport
             <select className={styles.sel} value={sport} onChange={(e) => setSport(e.target.value)}>
               {SPORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -99,7 +100,8 @@ export default function FinderClient({ defaultSport = '', defaultGender = '' }) 
               ))}
             </div>
           </div>
-          <div className={styles.lab}>States
+          <div className={styles.lab}>
+            <span>States{states.length ? <span className={styles.picked}> · {states.length} picked</span> : null}</span>
             <div className={styles.chips}>
               {Object.keys(STATE_NAMES).sort().map((s) => (
                 <button key={s} type="button" className={states.includes(s) ? styles.chipOn : styles.chip} onClick={() => toggle(states, setStates, s)} title={STATE_NAMES[s]}>{s}</button>
@@ -113,7 +115,7 @@ export default function FinderClient({ defaultSport = '', defaultGender = '' }) 
           {state.status === 'error' && (d.upgrade ? 'Coach Finder is part of the Athlete plans.' : d.error || 'Something went wrong.')}
           {state.status === 'done' && (
             <>
-              {d.count} {d.count === 1 ? 'school' : 'schools'} with a published address
+              <span className={styles.count}>{d.count}</span> {d.count === 1 ? 'school' : 'schools'} with a published address
               {states.length ? ` in ${states.join(', ')}` : ''}
               {d.truncated ? ' (showing the first part; add a state to see all of it)' : ''}
             </>
