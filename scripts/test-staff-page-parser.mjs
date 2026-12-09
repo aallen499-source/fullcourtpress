@@ -25,6 +25,20 @@ const ok = (label, cond, detail = '') => {
 const group = (t) => console.log(t);
 const headings = (p) => p.sections.map((s) => s.heading);
 
+// ---------------------------------------------------------------- hidden addresses
+group('Email cells with an address-hiding script (UNR, Amherst, Yale..., Dec 8 2026)');
+{
+  const html = `<table><tr><th colspan="2">Baseball</th></tr>
+    <tr><td>Jordan Getzelman</td><td><a id="staff_email_17" href="mailto:baseball@unr.edu">baseball@unr.edu</a><script>var placeholder = document.getElementById("staff_email_17"); var firstHalf = "baseball"; var secondHalf = "unr.edu"; var full_email = firstHalf + '@' + secondHalf; placeholder.href = 'mailto:' + full_email; placeholder.innerText = full_email;</script></td></tr>
+    <tr><td>Pat Coach</td><td>Head Coach<style>.x{color:red}</style></td><td><a href="mailto:pcoach@unr.edu">pcoach@unr.edu</a></td></tr></table>`;
+  const people = parseStaffPage(html).sections.flatMap((s) => s.people);
+  const jordan = people.find((p) => p.name === 'Jordan Getzelman');
+  ok('the address still comes through', jordan?.email === 'baseball@unr.edu', jordan?.email);
+  ok('no script code in the title', jordan && !/var |document\.|innerText/.test(jordan.title), jordan?.title);
+  ok('an email-only cell is not a title', jordan?.title === '', jordan?.title);
+  ok('a real title next to a style block is kept', people.find((p) => p.name === 'Pat Coach')?.title === 'Head Coach');
+}
+
 // ---------------------------------------------------------------- Duke
 group('Duke: new Sidearm, one table per section, people without addresses');
 {
