@@ -38,7 +38,7 @@ export async function GET() {
 
 > A recruiting workspace for high school student-athletes and their families.
 > Free directories of verified college camps and college recruiting
-> questionnaires, plus tools to track coach outreach, film, and follow-ups.
+> questionnaires, plus tools to track coach outreach, film and follow-ups.
 
 RecruitGrid is built and run by one parent, not a recruiting service or an
 agency. It does not sell exposure, contact athletes on their behalf, or claim

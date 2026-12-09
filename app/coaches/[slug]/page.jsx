@@ -95,11 +95,20 @@ export async function generateMetadata({ params }) {
   if (!data) return { title: 'School not found | RecruitGrid' };
   const { school, sections } = data;
   const state = STATE_NAMES[school.state] || '';
-  const title = `${school.school} Coaching Staff Directory & Recruiting Contacts`;
+  // Titles and descriptions rewritten Dec 9 2026 after Search Console showed
+  // these pages appearing ~300 to 600 times a month each with 0% to 1% clicks:
+  // the old title read like a copy of the school's own staff page and was cut
+  // off by Google. "Coaching Staff" stays because that is what people search.
+  // The count is teams (men's and women's basketball are two), not sports.
   const withAddress = sections.filter((x) => x.best?.email).length;
+  const title = withAddress
+    ? `${school.school} Coaching Staff: Emails for ${withAddress === 1 ? '1 Team' : `${withAddress} Teams`}`
+    : `${school.school} Coaching Staff Directory & Recruiting Contacts`;
   const description = withAddress
-    ? `The coach to email at ${school.school}${state ? ` in ${state}` : ''} for ${withAddress === 1 ? 'one program' : `${withAddress} programs`}, with their email address read from the school's own staff directory, plus the recruiting questionnaires and camps.`
-    : `How to find the coaching staff at ${school.school}${state ? ` in ${state}` : ''}, the official staff directory, their recruiting questionnaires, and who to email first.`;
+    ? withAddress === 1
+      ? `Skip the staff directory. The coach to email at ${school.school}, with the address from the school's own site. Questionnaires and camps too.`
+      : `Skip the staff directory. The one coach to email for each of ${school.school}'s ${withAddress} teams, with addresses from the school's own site. Questionnaires and camps too.`
+    : `How to find the coaching staff at ${school.school}${state ? ` in ${state}` : ''}, the official staff directory, their recruiting questionnaires and who to email first.`;
   return {
     title: `${title} | RecruitGrid`,
     description,
