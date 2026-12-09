@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { DEFAULT_TEMPLATES } from '@/lib/default-templates';
 import { lineFacts, writeCoachLines, COACH_LINE_DAILY } from '@/lib/coach-line';
-import { canUseCoachLine } from '@/lib/coach-line-access';
+import { earlyAccess, ownerEmails } from '@/lib/early-access';
 
 export const maxDuration = 30;
 export const dynamic = 'force-dynamic';
@@ -36,12 +36,12 @@ export async function POST(request) {
   const [{ data: coach }, { data: profile }, { data: film }, uses] = await Promise.all([
     admin.from('coaches').select('id, user_id, school, level, last_emailed_at, questionnaire_submitted_at')
       .eq('id', coachId).eq('user_id', user.id).maybeSingle(),
-    admin.from('profiles').select('id, role, is_owner, sport, position, grad_year, school_state, intended_major').eq('id', user.id).maybeSingle(),
+    admin.from('profiles').select('id, role, is_owner, parent_email, parent_confirmed_email, sport, position, grad_year, school_state, intended_major').eq('id', user.id).maybeSingle(),
     admin.from('film').select('created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1),
     admin.from('coach_line_uses').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', since),
   ]);
   if (!coach || !profile) return Response.json({ error: 'That coach isn’t on your roster.' }, { status: 404 });
-  if (!canUseCoachLine(profile)) return Response.json({ error: 'Not available yet.' }, { status: 403 });
+  if (!earlyAccess(profile, await ownerEmails(admin)).coachLine) return Response.json({ error: 'Not available yet.' }, { status: 403 });
   // Before supabase/80 is run the count errors; the helper still works then,
   // just without the daily limit.
   if (!uses.error && (uses.count || 0) >= COACH_LINE_DAILY) {

@@ -58,9 +58,12 @@ ok('comes back as lines', out.lines.length === 1 && out.ask === '' && out.usage.
 ok('the instructions forbid inventing and have no dash', /Never invent anything about the program/.test(COACH_LINE_SYSTEM) && /never say they are going/.test(COACH_LINE_SYSTEM) && !/[–—]/.test(COACH_LINE_SYSTEM));
 ok('a daily limit is set', COACH_LINE_DAILY === 20);
 
-const { canUseCoachLine, COACH_LINE_FOR_ALL } = await import('../lib/coach-line-access.js');
-ok('the owner can use it', canUseCoachLine({ is_owner: true }));
-ok(COACH_LINE_FOR_ALL ? 'everyone can use it' : 'families can\'t yet (owner first)', canUseCoachLine({ is_owner: false }) === COACH_LINE_FOR_ALL && canUseCoachLine(null) === COACH_LINE_FOR_ALL);
+const { earlyAccess, COACH_LINE_FOR_ALL } = await import('../lib/early-access.js');
+const owners = ['Angela@Example.com'];
+ok('the owner can use it', earlyAccess({ is_owner: true }).coachLine);
+ok('so can a family account she is the confirmed parent on', earlyAccess({ parent_email: 'angela@example.com', parent_confirmed_email: 'angela@example.com' }, owners).coachLine);
+ok('not an unconfirmed one', earlyAccess({ parent_email: 'angela@example.com', parent_confirmed_email: null }, owners).coachLine === COACH_LINE_FOR_ALL);
+ok(COACH_LINE_FOR_ALL ? 'everyone can use it' : 'other families can\'t yet (Angela first)', earlyAccess({ parent_email: 'mom@x.com', parent_confirmed_email: 'mom@x.com' }, owners).coachLine === COACH_LINE_FOR_ALL && earlyAccess(null, owners).coachLine === COACH_LINE_FOR_ALL);
 
 console.log('coach line: the Monday read counts it');
 const bounds = weekBounds(at('2026-12-14T20:00:00Z'));

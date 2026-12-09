@@ -5,7 +5,7 @@ import Link from 'next/link';
 import * as tus from 'tus-js-client';
 import { createClient } from '@/lib/supabase-browser';
 import { DEFAULT_TEMPLATES, fillMergeTags } from '@/lib/default-templates';
-import { canUseCoachLine } from '@/lib/coach-line-access';
+
 import { D1_SCHOOLS, D2_SCHOOLS, D3_JUCO_SCHOOLS } from '@/lib/college-data';
 import InstallPrompt from './InstallPrompt';
 import PushToggle from './PushToggle';
@@ -414,6 +414,13 @@ export default function AppHome() {
   const [batchBodyEdited, setBatchBodyEdited] = useState(false);
   const [composeSubject, setComposeSubject] = useState('');
   const [composeBody, setComposeBody] = useState('');
+  // Send from RecruitGrid (lib/coach-send.js): emails waiting out their
+  // undo seconds, sending, sent or failed, shown in the bar at the bottom.
+  const [siteSends, setSiteSends] = useState([]);
+  // Early features this account sees (lib/early-access.js, /api/early-access).
+  const [early, setEarly] = useState({ coachLine: false, coachSend: false });
+  const sendSeq = useRef(0);
+  const [copyParent, setCopyParent] = useState(true);
 
   // Film
   const [film, setFilm] = useState([]);
@@ -973,7 +980,7 @@ export default function AppHome() {
   // Sending an email moves a coach forward: Not contacted becomes Contacted,
   // and Needs follow-up becomes Contacted too — the follow-up just went out.
   // Responded and Committed are left alone; an email doesn't undo a reply.
-  async function logEmailSent(id) {
+  async function logEmailSent(id, { write = true } = {}) {
     const now = new Date().toISOString();
     const previous = coaches;
     setCoaches((cs) =>
@@ -993,6 +1000,7 @@ export default function AppHome() {
       coach && (coach.status === 'not_contacted' || coach.status === 'followup')
         ? { last_emailed_at: now, status: 'contacted', status_changed_at: now }
         : { last_emailed_at: now };
+    if (!write) return;
     const { error } = await supabase.from('coaches').update(patch).eq('id', id);
     if (error) {
       setCoaches(previous);
@@ -1412,6 +1420,141 @@ export default function AppHome() {
     }
     logEmailSent(c.id);
     advanceBatch('sent');
+  }
+
+  // ---- Send from RecruitGrid. Send hands the email to the bar at the bottom
+  // of the screen, which waits SEND_UNDO_SECONDS (Undo puts it back) and then
+  // sends it through /api/coach-send. The batch moves to the next coach at
+  // once. The server marks the roster; here only the screen is updated.
+  const SEND_UNDO_SECONDS = 5;
+  const BRACKET_LEFT = /\[[^\]\n]{12,}\]/;
+  const parentCopyTo =
+    profile?.parent_confirmed_email && profile.parent_confirmed_email === profile.parent_email ? profile.parent_confirmed_email : '';
+  const replyEmail = (infoForm.email || user?.email || '').trim();
+  const coachLabelFor = (c) => (c?.name && c.name !== 'Coaching Staff' ? `${c.name} at ${c.school}` : c?.school || 'the coach');
+
+  function queueSiteSend(item) {
+    // One waits at a time: a new Send sends the one before it right away.
+    siteSends.filter((x) => x.status === 'waiting').forEach((x) => doSiteSend(x));
+    // Unique across reloads too: it doubles as Resend's idempotency key.
+    sendSeq.current += 1;
+    const key = `${item.coachId}-${loadedAt}-${sendSeq.current}`;
+    setSiteSends((list) => [...list.slice(-3), { ...item, key, status: 'waiting', secondsLeft: SEND_UNDO_SECONDS }]);
+  }
+
+  async function doSiteSend(item) {
+    setSiteSends((list) => list.map((x) => (x.key === item.key ? { ...x, status: 'sending' } : x)));
+    let error = '';
+    try {
+      const res = await fetch('/api/coach-send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coachId: item.coachId, subject: item.subject, body: item.body, copyParent: item.copyParent, key: item.key }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) error = json.error || 'It didn’t send. Try again, or use Gmail for this one.';
+    } catch {
+      error = 'Couldn’t reach RecruitGrid, so it didn’t send. Check your connection, or use Gmail.';
+    }
+    if (error) {
+      setSiteSends((list) => list.map((x) => (x.key === item.key ? { ...x, status: 'failed', error } : x)));
+      setBatch((b) => (b && b.results?.[item.coachId] === 'sent-site' ? { ...b, results: { ...b.results, [item.coachId]: 'failed' } } : b));
+      return;
+    }
+    logEmailSent(item.coachId, { write: false });
+    setSiteSends((list) => list.map((x) => (x.key === item.key ? { ...x, status: 'sent' } : x)));
+    setTimeout(() => setSiteSends((list) => list.filter((x) => x.key !== item.key)), 6000);
+  }
+
+  useEffect(() => {
+    if (!user?.id) return;
+    fetch('/api/early-access')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setEarly({ coachLine: !!j.coachLine, coachSend: !!j.coachSend }))
+      .catch(() => {});
+  }, [user?.id]);
+
+  // The countdown: one tick a second for the email that is waiting.
+  const waitingSend = siteSends.find((x) => x.status === 'waiting');
+  useEffect(() => {
+    if (!waitingSend) return undefined;
+    const t = setTimeout(() => {
+      if (waitingSend.secondsLeft > 1) {
+        setSiteSends((list) => list.map((x) => (x.key === waitingSend.key && x.status === 'waiting' ? { ...x, secondsLeft: x.secondsLeft - 1 } : x)));
+      } else {
+        doSiteSend(waitingSend);
+      }
+    }, 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingSend?.key, waitingSend?.secondsLeft]);
+
+  // Undo: the email goes back where it was, exactly as written.
+  function undoSiteSend(item) {
+    setSiteSends((list) => list.filter((x) => x.key !== item.key));
+    if (item.source === 'batch' && item.batchSnapshot) {
+      setBatch({ ...item.batchSnapshot, step: 'write' });
+      setBatchSubject(item.subject);
+      setBatchBase(item.base);
+      setBatchLine(item.line);
+      setBatchBody(item.body);
+      setBatchBodyEdited(true);
+      setLineHelp(null);
+      return;
+    }
+    setComposeCoach(coaches.find((x) => x.id === item.coachId) || null);
+    setComposeSubject(item.subject);
+    setComposeBody(item.body);
+    setComposeOpen(true);
+  }
+
+  // A send that failed can still go out the old way, with one click.
+  function sendFailedViaGmail(item) {
+    const c = coaches.find((x) => x.id === item.coachId);
+    if (!c?.email) return;
+    window.open(
+      'https://mail.google.com/mail/?view=cm&fs=1' +
+        `&to=${encodeURIComponent(c.email)}&su=${encodeURIComponent(item.subject)}&body=${encodeURIComponent(item.body)}`,
+      '_blank',
+      'noopener'
+    );
+    logEmailSent(c.id);
+    setSiteSends((list) => list.filter((x) => x.key !== item.key));
+    setBatch((b) => (b && b.results?.[item.coachId] === 'failed' ? { ...b, results: { ...b.results, [item.coachId]: 'sent' } } : b));
+  }
+
+  function sendBatchFromSite() {
+    const c = coaches.find((x) => x.id === batch.queue[batch.index]);
+    if (!c?.email) return advanceBatch('skipped');
+    const body = batchBodyShown;
+    if (BRACKET_LEFT.test(body) && !window.confirm('There’s still a note in [brackets] in this email. It’s meant for you to fill in or delete. Send it anyway?')) {
+      return;
+    }
+    queueSiteSend({
+      source: 'batch',
+      coachId: c.id,
+      coachLabel: coachLabelFor(c),
+      subject: batchSubject,
+      body,
+      copyParent: !!parentCopyTo && copyParent,
+      base: batchBase,
+      line: batchLine,
+      batchSnapshot: batch,
+    });
+    advanceBatch('sent-site');
+  }
+
+  function sendComposeFromSite() {
+    const c = composeCoach;
+    if (!c?.id || !c.email) {
+      alert("This coach doesn't have an email on file yet. Add one from the roster, or use Copy Text to paste it in manually.");
+      return;
+    }
+    if (BRACKET_LEFT.test(composeBody) && !window.confirm('There’s still a note in [brackets] in this email. It’s meant for you to fill in or delete. Send it anyway?')) {
+      return;
+    }
+    queueSiteSend({ source: 'compose', coachId: c.id, coachLabel: coachLabelFor(c), subject: composeSubject, body: composeBody, copyParent: !!parentCopyTo && copyParent });
+    setComposeOpen(false);
   }
 
   function copyCompose() {
@@ -5766,11 +5909,59 @@ export default function AppHome() {
               <button type="button" className="btn ghost" onClick={sendCompose}>
                 Mail app
               </button>
-              <button type="button" className="btn gold" onClick={sendComposeGmail}>
-                Open in Gmail
-              </button>
+              {early.coachSend ? (
+                <>
+                  <button type="button" className="btn ghost" onClick={sendComposeGmail}>
+                    Gmail
+                  </button>
+                  <button type="button" className="btn gold" onClick={sendComposeFromSite}>
+                    Send
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn gold" onClick={sendComposeGmail}>
+                  Open in Gmail
+                </button>
+              )}
             </div>
+            {early.coachSend && (
+              <>
+                {parentCopyTo && (
+                  <label className="site-send-parent" style={{ justifyContent: 'flex-end' }}>
+                    <input type="checkbox" checked={copyParent} onChange={(e) => setCopyParent(e.target.checked)} />
+                    Send a copy to my parent ({parentCopyTo})
+                  </label>
+                )}
+                <div className="site-send-note">
+                  Send goes out from RecruitGrid under your name. When the coach replies, it comes to {replyEmail || 'your email'}, and you get a copy.
+                </div>
+              </>
+            )}
           </div>
+        </div>
+      )}
+
+      {siteSends.length > 0 && (
+        <div className="site-send-bar" role="status" aria-live="polite">
+          {siteSends.map((x) => (
+            <div key={x.key} className={`site-send-row ${x.status}`}>
+              <span>
+                {x.status === 'waiting' && `Sending to ${x.coachLabel}...`}
+                {x.status === 'sending' && `Sending to ${x.coachLabel}...`}
+                {x.status === 'sent' && `✓ Sent to ${x.coachLabel}`}
+                {x.status === 'failed' && `Didn’t send to ${x.coachLabel}. ${x.error}`}
+              </span>
+              {x.status === 'waiting' && (
+                <button type="button" onClick={() => undoSiteSend(x)}>Undo ({x.secondsLeft})</button>
+              )}
+              {x.status === 'failed' && (
+                <>
+                  <button type="button" onClick={() => sendFailedViaGmail(x)}>Open in Gmail</button>
+                  <button type="button" onClick={() => setSiteSends((list) => list.filter((y) => y.key !== x.key))}>Dismiss</button>
+                </>
+              )}
+            </div>
+          ))}
         </div>
       )}
 
@@ -5950,7 +6141,7 @@ export default function AppHome() {
                     <div className="batch-line-hint">
                       {lineHint} No real one for this coach? Skip them for now.
                     </div>
-                    {!canUseCoachLine(profile) ? null : !lineHelp ? (
+                    {!early.coachLine ? null : !lineHelp ? (
                       <button type="button" className="line-help-open" onClick={() => setLineHelp({ words: '', lines: [], ask: '' })}>
                         Help me write it
                       </button>
@@ -6019,21 +6210,43 @@ export default function AppHome() {
                     onChange={(e) => { setBatchBody(e.target.value); setBatchBodyEdited(true); }}
                   />
                 </div>
+                {early.coachSend && parentCopyTo && (
+                  <label className="site-send-parent">
+                    <input type="checkbox" checked={copyParent} onChange={(e) => setCopyParent(e.target.checked)} />
+                    Send a copy to my parent ({parentCopyTo})
+                  </label>
+                )}
                 <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
                   <button type="button" className="btn ghost" onClick={() => setBatch({ ...batch, step: 'done' })}>Stop here</button>
                   <button type="button" className="btn ghost" onClick={() => advanceBatch('skipped')}>Skip</button>
                   <button type="button" className="btn ghost" onClick={() => sendBatch('mail')}>Mail app</button>
-                  <button type="button" className="btn gold" onClick={() => sendBatch('gmail')}>
-                    {noLine ? 'Open in Gmail without a personal line →' : `Open in Gmail · ${batch.index + 1 < batch.queue.length ? 'next →' : 'finish'}`}
-                  </button>
+                  {early.coachSend ? (
+                    <>
+                      <button type="button" className="btn ghost" onClick={() => sendBatch('gmail')}>Gmail</button>
+                      <button type="button" className="btn gold" onClick={sendBatchFromSite}>
+                        {noLine ? 'Send without a personal line →' : `Send · ${batch.index + 1 < batch.queue.length ? 'next →' : 'finish'}`}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn gold" onClick={() => sendBatch('gmail')}>
+                      {noLine ? 'Open in Gmail without a personal line →' : `Open in Gmail · ${batch.index + 1 < batch.queue.length ? 'next →' : 'finish'}`}
+                    </button>
+                  )}
                 </div>
+                {early.coachSend && (
+                  <div className="site-send-note">
+                    Send goes out from RecruitGrid under your name. When the coach replies, it comes to {replyEmail || 'your email'}, and you get a copy.
+                  </div>
+                )}
               </div>
             </div>
           );
         }
 
         // done
-        const sent = batch.queue.filter((id) => batch.results[id] === 'sent');
+        const sent = batch.queue.filter((id) => batch.results[id] === 'sent' || batch.results[id] === 'sent-site');
+        const allFromSite = sent.length > 0 && sent.every((id) => batch.results[id] === 'sent-site');
+        const failed = batch.queue.filter((id) => batch.results[id] === 'failed');
         const skipped = batch.queue.filter((id) => batch.results[id] === 'skipped');
         const notReached = batch.queue.filter((id) => !batch.results[id]);
         const nameOf = (id) => coaches.find((x) => x.id === id)?.school || 'Coach';
@@ -6049,11 +6262,12 @@ export default function AppHome() {
               </div>
               <div className="hint">
                 {sent.length
-                  ? 'Each one opened in your email for you to send. They’re marked on your roster, and you’ll see 👀 when a coach opens your profile.'
+                  ? `${allFromSite ? 'They went out from RecruitGrid.' : 'Each one opened in your email for you to send.'} They’re marked on your roster, and you’ll see 👀 when a coach opens your profile.`
                   : 'Skipped coaches stay on your list for next time.'}
               </div>
               <div className="batch-list" style={{ marginTop: 8 }}>
                 {sent.map((id) => <div key={id} className="batch-result"><b className="ok">✓</b>{nameOf(id)}</div>)}
+                {failed.map((id) => <div key={id} className="batch-result"><b className="sk">!</b>{nameOf(id)} <span className="batch-meta" style={{ display: 'inline' }}>· didn’t send, see the note at the bottom</span></div>)}
                 {skipped.map((id) => <div key={id} className="batch-result"><b className="sk">–</b>{nameOf(id)} <span className="batch-meta" style={{ display: 'inline' }}>· skipped</span></div>)}
                 {notReached.map((id) => <div key={id} className="batch-result"><b className="sk">–</b>{nameOf(id)} <span className="batch-meta" style={{ display: 'inline' }}>· not reached</span></div>)}
               </div>

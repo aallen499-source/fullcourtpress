@@ -1602,6 +1602,72 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   line-height: 1.4;
 }
 
+/* Send from RecruitGrid (lib/coach-send.js). */
+.site-send-note {
+  font-size: 0.72rem;
+  color: var(--sub);
+  line-height: 1.45;
+  margin-top: 8px;
+  text-align: right;
+}
+
+.site-send-parent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  margin: 4px 0 2px;
+  cursor: pointer;
+}
+
+.site-send-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(560px, calc(100vw - 24px));
+}
+
+.site-send-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #16151a;
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.site-send-row.failed {
+  background: #5c1d1d;
+}
+
+.site-send-row button {
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: transparent;
+  color: #fff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.site-send-row.waiting button {
+  border-color: #e8b33c;
+  color: #e8b33c;
+}
+
 /* "Help me write it" under the personal line (lib/coach-line.js). */
 .line-help-open {
   margin-top: 8px;
