@@ -106,6 +106,12 @@ ok('an empty read is an error', /incomplete/.test(threw));
 ok('the instructions have no dash and today\'s prices', !/[–—]/.test(READ_SYSTEM_PROMPT) && /\$79 a year or \$12 a month/.test(READ_SYSTEM_PROMPT) && /\$39 for 4 months/.test(READ_SYSTEM_PROMPT));
 ok('the instructions forbid guessing at traffic', /like site traffic/.test(READ_SYSTEM_PROMPT));
 
+const { SERIAL_COMMA } = await import('../lib/list-note-writer.js');
+ok('a real serial comma is flagged', SERIAL_COMMA.test('Questionnaires at Ole Miss, Utah, and UCLA.') && SERIAL_COMMA.test('dream, target, and safety'));
+ok('her own style is not', !SERIAL_COMMA.test('Ole Miss, Utah and UCLA.'));
+ok('a comma joining two sentences is not (the Dec 8 false alarm)', !SERIAL_COMMA.test('In the Marketing Hub, post one Instagram and Skool piece for football recruits walking through sending a first coach email, and link a few camps.'));
+ok('the read knows gift notes carry no prices', /never carry prices or links/.test(READ_SYSTEM_PROMPT) && /Never suggest adding prices/.test(READ_SYSTEM_PROMPT));
+
 console.log('weekly read: the email');
 const mail = readEmail({ read: { ...good, headline: 'A <b>bold</b> week' }, details, label: mon.label });
 ok('subject names the week', mail.subject === 'Your week at RecruitGrid, Dec 7 to Dec 13');
