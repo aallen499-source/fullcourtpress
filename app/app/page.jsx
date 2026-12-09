@@ -135,6 +135,11 @@ const SPORT_LABELS = {
 // worse. Anything that does not resolve returns '' and the filters stay on
 // "all" — the same rule the newsletter uses, where no signal means everything
 // rather than nothing.
+// Matches fcp_school_key in supabase/83 (case and spaces only). Not
+// schoolKey from list-matches, which also folds short names together: the
+// database can't, and the two counts must agree.
+const rosterKey = (s) => String(s || '').trim().toLowerCase();
+
 function sportSlugOf(raw, known) {
   const v = (raw || '').trim().toLowerCase();
   if (!v) return '';
@@ -384,6 +389,9 @@ export default function AppHome() {
 
   // Roster
   const [coaches, setCoaches] = useState([]);
+  // Schools removed after the family wrote to them (supabase/83). On the Free
+  // plan they keep their spot, so email-delete-add can't cycle the 10.
+  const [spentSchools, setSpentSchools] = useState([]);
   const [coachModalOpen, setCoachModalOpen] = useState(false);
   const [editingCoachId, setEditingCoachId] = useState(null);
   // Whether the coach modal is showing the free-text sport box instead of the
@@ -565,6 +573,13 @@ export default function AppHome() {
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [teamError, setTeamError] = useState('');
   const [teamStatus, setTeamStatus] = useState('');
+
+  useEffect(() => {
+    if (!user?.id) return;
+    // Missing table (SQL not run yet) reads as none: the old count, no limit change.
+    supabase.from('roster_spent').select('school_key').eq('user_id', user.id)
+      .then(({ data }) => setSpentSchools((data || []).map((r) => r.school_key)), () => {});
+  }, [user?.id]);
 
   useEffect(() => {
     async function load() {
@@ -824,7 +839,7 @@ export default function AppHome() {
       alert('Coach name is required.');
       return;
     }
-    if (!editingCoachId && isFreeTier && coaches.length >= FREE_COACH_LIMIT) {
+    if (!editingCoachId && atSpotLimit(coachForm.school)) {
       // Peak intent: they've filled the free roster and are trying to add more.
       setUpgradeReason('coaches');
       return;
@@ -910,13 +925,22 @@ export default function AppHome() {
   }
 
   async function deleteCoach(id) {
-    if (!confirm('Remove this coach from your roster?')) return;
+    const c = coaches.find((x) => x.id === id);
+    // Same test as the trigger in supabase/83: emailed, questionnaire sent or
+    // any status past "not contacted".
+    const contacted = !!c && !!((c.status && c.status !== 'not_contacted') || c.last_emailed_at || c.questionnaire_submitted_at);
+    const key = rosterKey(c?.school);
+    const question = isFreeTier && contacted && key
+      ? `You've written to this coach, so ${c.school.trim()} still counts toward your ${FREE_COACH_LIMIT} free schools after you remove it. Keep it on your list to track their reply.\n\nRemove it anyway?`
+      : 'Remove this coach from your roster?';
+    if (!confirm(question)) return;
     const { error } = await supabase.from('coaches').delete().eq('id', id);
     if (error) {
       alert("Couldn't delete: " + error.message);
       return;
     }
-    setCoaches((cs) => cs.filter((c) => c.id !== id));
+    setCoaches((cs) => cs.filter((x) => x.id !== id));
+    if (contacted && key) setSpentSchools((ks) => (ks.includes(key) ? ks : [...ks, key]));
   }
 
   async function updateTier(id, tier) {
@@ -1089,7 +1113,7 @@ export default function AppHome() {
       const { error } = await supabase.from('coaches').update(patch).eq('id', existing.id);
       if (error) return alert("Couldn't update your roster: " + error.message);
     } else {
-      if (isFreeTier && coaches.length >= FREE_COACH_LIMIT) {
+      if (atSpotLimit(school)) {
         setUpgradeReason('coaches');
         return;
       }
@@ -1125,7 +1149,7 @@ export default function AppHome() {
     }
     let row = coaches.find((c) => (c.school || '').trim().toLowerCase() === school.trim().toLowerCase());
     if (!row) {
-      if (isFreeTier && coaches.length >= FREE_COACH_LIMIT) {
+      if (atSpotLimit(school)) {
         setUpgradeReason('coaches');
         return;
       }
@@ -2941,6 +2965,14 @@ export default function AppHome() {
 
   const FREE_COACH_LIMIT = 10;
   const FREE_FILM_UPLOAD_LIMIT = 2;
+  // Spots used on the Free plan: the schools on the list plus schools removed
+  // after contact that aren't back on it. Same count as fcp_roster_spots_used
+  // in supabase/83. Re-adding a removed school takes its old spot back.
+  const onListKeys = new Set(coaches.map((c) => rosterKey(c.school)));
+  const spentOffList = spentSchools.filter((k) => k && !onListKeys.has(k));
+  const spotsUsed = coaches.length + spentOffList.length;
+  const atSpotLimit = (school) => isFreeTier
+    && spotsUsed - (spentOffList.includes(rosterKey(school)) ? 1 : 0) >= FREE_COACH_LIMIT;
 
   const stats = {
     total: coaches.length,
@@ -6017,6 +6049,7 @@ export default function AppHome() {
         <UpgradePrompt
           reason={upgradeReason}
           freeLimit={FREE_COACH_LIMIT}
+          spentCount={spentOffList.length}
           campWindowDays={45}
           finder={finderTeaser}
           onClose={() => setUpgradeReason(null)}
@@ -6145,7 +6178,7 @@ export default function AppHome() {
           publishedSlug={publishSlug}
           athleteGender={athleteGender}
           freeLimit={isFreeTier ? FREE_COACH_LIMIT : null}
-          coachCount={coaches.length}
+          coachCount={spotsUsed}
           role={role || ''}
           parentEmail={profile?.parent_email || ''}
           onParentAdded={(email, confirmed) => setProfile((prev) => prev && {

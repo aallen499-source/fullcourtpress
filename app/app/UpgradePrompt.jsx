@@ -42,7 +42,7 @@ const BOX = { border: '1px solid var(--line)', borderRadius: 10, padding: '14px 
  * @param {string} [props.parentSentTo]  masked address it already went to
  * @param {(masked: string) => void} [props.onParentSent]
  */
-export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, finder = null, onClose, onComparePlans, onCheckout, parentEmail = '', parentSentTo = '', onParentSent }) {
+export default function UpgradePrompt({ reason, freeLimit, spentCount = 0, campWindowDays = 45, finder = null, onClose, onComparePlans, onCheckout, parentEmail = '', parentSentTo = '', onParentSent }) {
   const atWall = reason === 'coaches';
   const roster = atWall || reason === 'import';
   const [parentAddr, setParentAddr] = useState(parentEmail);
@@ -89,6 +89,10 @@ export default function UpgradePrompt({ reason, freeLimit, campWindowDays = 45, 
     : "You've used both free film uploads";
   const lead =
     reason === 'coaches' ? 'That means you’re actually working this. Most families never get past three.'
+      // A school removed after writing to its coach keeps its spot
+      // (supabase/83), so the list can show fewer than the limit. Say why.
+      + (spentCount === 1 ? ' That count includes one school you removed after writing to the coach, which keeps its spot on the Free plan.'
+        : spentCount > 1 ? ` That count includes ${spentCount} schools you removed after writing to the coaches, which keep their spots on the Free plan.` : '')
     : isFinder ? `It has coach addresses for ${finderReach}. Pick a state and division, then add each coach to your list with one click instead of looking schools up one at a time.`
     : reason === 'import' ? 'Paste it from a spreadsheet or upload a CSV, and every school lands on your roster in one go.'
     : 'YouTube and Hudl links stay unlimited on Free, so you can paste one of those instead. The Athlete plan lifts the upload cap if you’d rather host the file here.';
