@@ -24,6 +24,7 @@ import { GET as firstEmail } from '@/app/api/cron/first-email/route';
 import { GET as challenge } from '@/app/api/cron/challenge/route';
 import { GET as signupReminder } from '@/app/api/cron/signup-reminder/route';
 import { GET as indexNow } from '@/app/api/cron/indexnow/route';
+import { GET as campAlerts } from '@/app/api/cron/camp-alerts/route';
 import { createAdminClient } from '@/lib/supabase-admin';
 
 function isAuthorized(request) {
@@ -59,6 +60,9 @@ export async function GET(request) {
     // no profiles row and are therefore invisible to everything that selects
     // from it. Sends one link, once (supabase/73).
     ['signupReminder', signupReminder],
+    // Camp alerts for visitors without an account (lib/camp-alerts.js): only
+    // sends when a new camp is posted for someone's sport and state.
+    ['campAlerts', campAlerts],
     // New sitemap pages to Bing via IndexNow (lib/indexnow.js). Sends
     // nothing to anyone's inbox; last so it can never delay an email.
     ['indexNow', indexNow],

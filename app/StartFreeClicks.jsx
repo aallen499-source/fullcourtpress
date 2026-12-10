@@ -47,7 +47,7 @@ export default function StartFreeClicks() {
       // Signed-in visitors see "My dashboard" in the same place, and "Sign in"
       // is for families who already have an account. Neither is a sign-up.
       if (/dashboard/i.test(text)) return;
-      if (url.pathname.startsWith('/signin') && !/start|free|sign up|create/i.test(text)) return;
+      if (url.pathname.startsWith('/signin') && !/start|free|sign up|create|track/i.test(text)) return;
       try {
         track('Start free', { spot: spotOf(a), page: window.location.pathname });
       } catch {

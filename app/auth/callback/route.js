@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase-server';
 import { NextResponse } from 'next/server';
+import { safeNext } from '@/lib/sign-in-code';
 import { finishSignIn } from '@/lib/finish-sign-in';
 
 // Where the emailed link lands.
@@ -22,7 +23,9 @@ export async function GET(request) {
   const tokenHash = searchParams.get('token_hash');
   const type = searchParams.get('type');
   const code = searchParams.get('code');
-  const next = searchParams.get('next') || '/app';
+  // safeNext since Dec 10 2026: a raw value let ?next=@evil.com turn into
+  // https://recruitgrid.app@evil.com, a redirect off the site after sign-in.
+  const next = safeNext(searchParams.get('next'));
 
   const supabase = await createClient();
   let verified = false;

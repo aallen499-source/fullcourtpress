@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import TrackLink from '../../TrackLink';
 import ReadNext from '@/app/ReadNext';
 import TrackStrip from '../../TrackStrip';
 import { REGION_NAMES, slugify, teamLabel } from '@/lib/questionnaire-directory';
@@ -106,15 +107,18 @@ export default function LevelDirectory({ level, sport, sportSlug, rows, index })
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--sub)' }}>{teamLabel(gender)}</div>
                 </div>
-                <a
-                  className="btn ghost small"
-                  style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                >
-                  Open form ↗
-                </a>
+                <div className="q-actions">
+                  <TrackLink slug={slugify(school)} title={`Track ${school} on your RecruitGrid list`} />
+                  <a
+                    className="btn ghost small"
+                    style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                  >
+                    Open form ↗
+                  </a>
+                </div>
               </div>
             ))}
           </div>

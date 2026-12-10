@@ -31,7 +31,8 @@ import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } 
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender, finderSportForProfile, mergeFinderRows, filterFinderRows, divisionChips } from '@/lib/college-finder';
 import { schoolKeys } from '@/lib/coach-finder';
-import { landingSchoolOf, landingLinkFor, onRoster } from '@/lib/landing-school';
+import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom } from '@/lib/landing-school';
+import { touchForSignup } from '@/lib/first-touch';
 
 const TABS = [
   { id: 'roster', label: 'Coach Roster' },
@@ -2234,8 +2235,27 @@ export default function AppHome() {
     if (row.public_published) setPublished(true);
   }
 
+  // A school picked with a "Track" button on a questionnaire page (Dec 10
+  // 2026) wins over the landing page: it was asked for by name. Read once into
+  // a ref, because the effect below runs again when the account loads, and
+  // taken off the address bar so a refresh doesn't offer it again.
+  const trackedRef = useRef(undefined);
   useEffect(() => {
-    const at = landingSchoolOf(user);
+    if (!user) return undefined;
+    if (trackedRef.current === undefined) {
+      trackedRef.current = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        trackedRef.current = trackSlugFrom(params.get('track'));
+        if (params.has('track')) {
+          params.delete('track');
+          const q = params.toString();
+          window.history.replaceState(null, '', `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`);
+        }
+      } catch { /* no URL access */ }
+    }
+    const tracked = trackedRef.current;
+    const at = tracked ? { kind: 'questionnaires', slug: tracked } : landingSchoolOf(user);
     if (!at) return undefined;
     let live = true;
     fetch(`/api/landing-school?kind=${at.kind}&slug=${at.slug}`)
@@ -2243,13 +2263,43 @@ export default function AppHome() {
       .then((d) => {
         if (!live || !d?.school) return;
         let hidden = false;
-        try { hidden = localStorage.getItem('rg-landing-hidden') === at.slug; } catch { /* no storage */ }
+        // A fresh Track tap always shows, even for a school hidden before.
+        if (!tracked) {
+          try { hidden = localStorage.getItem('rg-landing-hidden') === at.slug; } catch { /* no storage */ }
+        }
         setLandingHidden(hidden);
-        setLandingSchool({ ...d.school, slug: at.slug });
+        setLandingSchool({ ...d.school, slug: at.slug, tracked: Boolean(tracked) });
       })
       .catch(() => {});
     return () => { live = false; };
   }, [user]);
+
+  // Google sign-in can't carry the first-touch source the way the email
+  // sign-up does (OAuth takes no user metadata), so a new account without one
+  // gets it from this browser, once. Only within a day of the account being
+  // made, so an old account never picks up today's visit as its source.
+  useEffect(() => {
+    if (!user || user.user_metadata?.rg_touch) return;
+    const age = Date.now() - new Date(user.created_at || 0).getTime();
+    if (!(age >= 0 && age < 864e5)) return;
+    const touch = touchForSignup();
+    let intent = null;
+    try { intent = localStorage.getItem('rg-intent') === 'parent' ? 'parent' : null; } catch { /* no storage */ }
+    if (!touch && !intent) return;
+    supabase.auth
+      .updateUser({ data: { ...(touch ? { rg_touch: touch } : {}), ...(intent && !user.user_metadata?.rg_intent ? { rg_intent: intent } : {}) } })
+      .catch(() => {});
+  }, [user]);
+
+  // A family who tapped Track already has a list, often a long one, and the
+  // strip sits above it, two screens down on a phone. Bring it into view once.
+  useEffect(() => {
+    if (!landingSchool?.tracked) return undefined;
+    const t = setTimeout(() => {
+      document.querySelector('.landing-strip')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [landingSchool]);
 
   function hideLanding() {
     try { localStorage.setItem('rg-landing-hidden', landingSchool?.slug || ''); } catch { /* no storage */ }
@@ -3769,13 +3819,15 @@ export default function AppHome() {
             </div>
           )}
 
-          {coaches.length === 0 && role !== 'coach' && landingSchool && !landingHidden && (() => {
+          {(coaches.length === 0 || landingSchool?.tracked) && role !== 'coach' && landingSchool && !landingHidden && !onRoster(coaches, landingSchool.name) && (() => {
             const link = landingLinkFor(landingSchool, infoForm.sport, athleteGender);
             return (
               <div className="landing-strip">
                 <div className="landing-strip-text">
-                  <b>{`You found us looking at ${landingSchool.name}.`}</b>
-                  {link ? ' Start your list with it, and fill out their questionnaire while you\u2019re here.' : ' Start your list with it.'}
+                  <b>{landingSchool.tracked ? `Track ${landingSchool.name}?` : `You found us looking at ${landingSchool.name}.`}</b>
+                  {landingSchool.tracked
+                    ? (link ? ' Add it to your list, and fill out their questionnaire while you\u2019re here.' : ' Add it to your list.')
+                    : (link ? ' Start your list with it, and fill out their questionnaire while you\u2019re here.' : ' Start your list with it.')}
                 </div>
                 <button type="button" className="btn ghost small" onClick={addLandingSchool} disabled={landingBusy}>
                   {landingBusy ? 'Adding…' : `Add ${landingSchool.name}`}

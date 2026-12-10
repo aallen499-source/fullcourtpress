@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import Link from 'next/link';
+import TrackLink from '../../TrackLink';
 import ReadNext from '@/app/ReadNext';
 import { permanentRedirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
@@ -313,6 +314,13 @@ export default async function SchoolQuestionnaires({ params }) {
           </div>
         ))}
       </div>
+      {/* One Track button for the school (Dec 10 2026), right under its forms,
+          where a family who just opened one decides what to do next. */}
+      {school.rows.length > 0 && (
+        <p style={{ margin: '-14px 0 26px' }}>
+          <TrackLink slug={slug} label={`+ Track ${school.name} on your list`} />
+        </p>
+      )}
 
       {camps.length > 0 && (
         <>

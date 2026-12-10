@@ -43,7 +43,7 @@ export default function PlaybookPage() {
     '@context': 'https://schema.org',
     '@type': 'Book',
     name: 'The Recruiting Playbook',
-    author: { '@type': 'Person', name: 'Angela Schmeckpeper' },
+    author: { '@type': 'Person', name: 'Angela' },
     publisher: { '@type': 'Organization', name: 'RecruitGrid' },
     numberOfPages: 69,
     bookFormat: 'https://schema.org/EBook',

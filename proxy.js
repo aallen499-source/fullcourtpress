@@ -44,7 +44,10 @@ export async function proxy(request) {
   if (request.nextUrl.pathname === '/signin' && user) {
     const url = request.nextUrl.clone();
     url.pathname = '/app';
-    url.search = '';
+    // A "Track" button (Dec 10 2026) sends signed-in families here too; keep
+    // the school so the app can offer it. Validated again in the app.
+    const track = request.nextUrl.searchParams.get('track');
+    url.search = track && /^[a-z0-9-]{2,80}$/.test(track) ? `?track=${track}` : '';
     return NextResponse.redirect(url);
   }
 

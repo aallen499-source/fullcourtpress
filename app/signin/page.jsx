@@ -4,6 +4,21 @@ import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase-browser';
 import { touchForSignup } from '@/lib/first-touch';
 import { cleanCode, isCodeShaped, SIGN_IN_CODE_LENGTH } from '@/lib/sign-in-code';
+import { trackSlugFrom } from '@/lib/landing-school';
+
+// "Continue with Google" (added Dec 10 2026, two thirds of sign-ups use
+// Gmail). Hidden until the Google provider is switched on in Supabase and
+// NEXT_PUBLIC_GOOGLE_SIGNIN=1 is set in Vercel, so the button never shows
+// before it can work.
+const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
+
+// Apple's mail puts a first email from a new sender in Junk more often than
+// Gmail does. Dec 10 2026: 5 of 10 iCloud sign-ups in 30 days never finished
+// (6 of 35 for Gmail), and Resend showed every one of those emails delivered.
+const isAppleMail = (email) => /@(icloud|me|mac)\.com\s*$/i.test(email || '');
+
+// Supabase sends one email per address per minute.
+const RESEND_WAIT = 60;
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
@@ -26,6 +41,12 @@ export default function SignIn() {
   const [code, setCode] = useState('');
   const [checking, setChecking] = useState(false);
   const [codeError, setCodeError] = useState('');
+  // "Track" on a questionnaire page (Dec 10 2026): the school a visitor asked
+  // to track, carried through sign-in so the app can put it on their list.
+  const [track, setTrack] = useState(null);
+  // Seconds until "Send a new code" works again.
+  const [wait, setWait] = useState(0);
+  const [resent, setResent] = useState(false);
 
   useEffect(() => {
     // "Get Started — Free" on the homepage sends brand-new visitors here
@@ -35,6 +56,15 @@ export default function SignIn() {
     if (params.get('intent') === 'new' || params.get('intent') === 'parent') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsNewIntent(true);
+    }
+    const tracked = trackSlugFrom(params.get('track'));
+    if (tracked) {
+      setIsNewIntent(true);
+      setTrack({ slug: tracked, name: '' });
+      fetch(`/api/landing-school?kind=questionnaires&slug=${tracked}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d?.school?.name) setTrack({ slug: tracked, name: d.school.name }); })
+        .catch(() => {});
     }
     if (params.get('intent') === 'parent') {
       setIsParent(true);
@@ -67,7 +97,7 @@ export default function SignIn() {
     setSending(true);
 
     const supabase = createClient();
-    const next = new URLSearchParams(window.location.search).get('next') || '/app';
+    const next = nextPath();
     // Where this visitor came from, sent WITH the request so it is saved on the
     // account before the email goes out. The link is often opened in another
     // browser, where nothing stored here would exist. Supabase applies it only
@@ -90,14 +120,61 @@ export default function SignIn() {
 
     setSending(false);
     if (error) setError(error.message);
-    else setSent(true);
+    else { setSent(true); setWait(RESEND_WAIT); }
+  }
+
+  // Where to land after signing in. A tracked school rides along as ?track=
+  // so the app can offer it, in whichever browser opens the email.
+  function nextPath() {
+    const params = new URLSearchParams(window.location.search);
+    const base = params.get('next') || '/app';
+    const tracked = trackSlugFrom(params.get('track'));
+    if (!tracked || base.includes('track=')) return base;
+    return `${base}${base.includes('?') ? '&' : '?'}track=${tracked}`;
+  }
+
+  useEffect(() => {
+    if (wait <= 0) return undefined;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  async function resendCode() {
+    if (wait > 0 || sending) return;
+    setCodeError('');
+    setResent(false);
+    setSending(true);
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}`,
+        shouldCreateUser: true,
+      },
+    });
+    setSending(false);
+    if (error) setCodeError(error.message);
+    else { setResent(true); setCode(''); setWait(RESEND_WAIT); }
+  }
+
+  async function signInWithGoogle() {
+    setError('');
+    const supabase = createClient();
+    // OAuth can't carry user metadata the way the email sign-up does, so the
+    // first-touch source and parent choice stay in this browser's storage and
+    // the app saves the source onto the new account (app/app/page.jsx).
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}` },
+    });
+    if (error) setError(error.message);
   }
 
   async function signInWithCode(e) {
     e.preventDefault();
     setCodeError('');
     setChecking(true);
-    const next = new URLSearchParams(window.location.search).get('next') || '/app';
+    const next = nextPath();
     try {
       const res = await fetch('/auth/code', {
         method: 'POST',
@@ -163,12 +240,29 @@ export default function SignIn() {
             email to an inbox they could not open. Shortened on 2026-12-04 when
             the code box arrived, but kept, because a typo still sends the code
             to the wrong inbox and no automatic check can tell josh@ from joshua@. */}
+        {isAppleMail(email) && (
+          <p className="muted" style={{ fontWeight: 600 }}>
+            Using iCloud? Apple Mail often puts a first email from us in Junk. Look there for
+            &ldquo;is your RecruitGrid code&rdquo; and tap &ldquo;Move to Inbox&rdquo;.
+          </p>
+        )}
         <p className="muted">
           Read the address back. One wrong character and the code goes to an inbox
-          you can&apos;t open. Nothing yet? Check your spam folder. School email
+          you can&apos;t open. Nothing yet? Check your spam or junk folder. School email
           accounts sometimes block outside mail, a personal address usually works
           better.
         </p>
+        {/* Resend without starting over (Dec 10 2026). Before this the only way
+            to get a second email was to go back and send the form again. */}
+        <button
+          type="button"
+          onClick={resendCode}
+          disabled={wait > 0 || sending}
+          style={{ background: 'transparent', border: '1px solid var(--line)', fontWeight: 600, marginBottom: 10 }}
+        >
+          {sending ? 'Sending…' : wait > 0 ? `Send a new code (${wait}s)` : 'Send a new code'}
+        </button>
+        {resent && <p className="muted" role="status">New code sent. Use the newest email.</p>}
         {/* Keeps the address instead of wiping it. Correcting one character is
             the common case here; clearing the box forces a full retype, which
             is how you make the same typo twice. Plain, not gold, since
@@ -186,10 +280,12 @@ export default function SignIn() {
 
   return (
     <main className="auth-wrap">
-      <h1>{isNewIntent ? 'Get Started Free' : 'Sign in to RecruitGrid'}</h1>
+      <h1>{track ? (track.name ? `Track ${track.name}` : 'Track this school') : isNewIntent ? 'Get Started Free' : 'Sign in to RecruitGrid'}</h1>
       <p className="muted">
         {fixing
           ? 'Check it character by character, especially the part before the @. If you have signed in before, it has to be the same address you used then, or you will land in a new empty account.'
+          : track
+          ? "Enter your email and we'll send a code. Once you're in, the school is ready to add to your list in one tap, with its questionnaire link."
           : isParent
           ? "Use your own email. No password: we'll send you a link that creates the account, then you'll set up your athlete's profile."
           : isNewIntent
@@ -217,6 +313,25 @@ export default function SignIn() {
           {sending ? 'Sending…' : isNewIntent ? 'Send my sign-up link' : 'Email me a sign-in link'}
         </button>
       </form>
+
+      {GOOGLE_ON && (
+        <>
+          <p className="muted small" style={{ textAlign: 'center', margin: '12px 0' }}>or</p>
+          <button
+            type="button"
+            onClick={signInWithGoogle}
+            style={{ background: '#fff', color: '#1f1f1f', border: '1px solid var(--line)', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%' }}
+          >
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
+              <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+              <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+              <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
+            </svg>
+            Continue with Google
+          </button>
+        </>
+      )}
 
       {error && <p role="alert" className="error">{error}</p>}
 

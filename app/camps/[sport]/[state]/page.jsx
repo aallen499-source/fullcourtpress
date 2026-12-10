@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import ReadNext from '@/app/ReadNext';
+import CampAlertBox from '../../CampAlertBox';
 import { permanentRedirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import {
@@ -180,6 +181,9 @@ export default async function StateSportCamps({ params }) {
         The next {WINDOW_DAYS} days are below in full, dates, cost, eligibility and a direct
         registration link for each.
       </p>
+
+      {/* Camp alerts for visitors not ready to sign up (Dec 10 2026). */}
+      <CampAlertBox sport={sportSlug} state={code} what={`${stateName} ${sport.toLowerCase()} camps`} />
 
       {upcoming.length === 0 ? (
         <div className="empty" style={{ marginBottom: 24 }}>

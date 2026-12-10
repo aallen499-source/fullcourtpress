@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import Link from 'next/link';
+import TrackLink from '../../TrackLink';
 import ReadNext from '@/app/ReadNext';
 import TrackStrip from '../../TrackStrip';
 import { permanentRedirect } from 'next/navigation';
@@ -212,15 +213,18 @@ export default async function StateSportQuestionnaires({ params }) {
                 {[level, teamLabel(gender)].filter(Boolean).join(' · ')}
               </div>
             </div>
-            <a
-              className="btn ghost small"
-              style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-            >
-              Open form ↗
-            </a>
+            <div className="q-actions">
+              <TrackLink slug={slugify(school)} title={`Track ${school} on your RecruitGrid list`} />
+              <a
+                className="btn ghost small"
+                style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                Open form ↗
+              </a>
+            </div>
           </div>
         ))}
       </div>
