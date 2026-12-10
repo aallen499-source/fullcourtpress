@@ -82,6 +82,14 @@ async function loadUncached(slug) {
 // account for Fluid Active CPU.
 const load = cache(loadUncached);
 
+// Rough order of how often families search each sport's questionnaire. The
+// school page title leads with the first of these the school has.
+const SPORT_ORDER = ['Football', 'Basketball', 'Baseball', 'Softball', 'Volleyball', 'Soccer', 'Track & Field', 'Tennis', 'Hockey', 'Wrestling'];
+const sportRank = (s) => {
+  const i = SPORT_ORDER.indexOf(s);
+  return i === -1 ? SPORT_ORDER.length : i;
+};
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const data = await load(slug);
@@ -89,7 +97,6 @@ export async function generateMetadata({ params }) {
   const { school } = data;
   const stateName = REGION_NAMES[school.state];
   const sports = [...new Set(school.rows.map((r) => r[4]))];
-  const sportList = sports.slice(0, 3).join(', ').toLowerCase();
   // A school with no rows has only confirmed absences, and the honest title
   // and description say so. Promising "official questionnaire links for " and
   // then naming no sport is both a lie and an empty string in the snippet.
@@ -112,11 +119,32 @@ export async function generateMetadata({ params }) {
     };
   }
 
+  // Searchers name the sport: "villanova football recruiting questionnaire",
+  // not "villanova recruiting questionnaires". Search Console, 28 days to
+  // 2026-12-08: about 88% of the visible queries for these pages named one,
+  // and the old sport-less title drew 2.1% CTR at position 7.4. So the title
+  // leads with the sport families search for most that this school has.
+  const ordered = [...sports].sort((a, b) => sportRank(a) - sportRank(b));
+  const lead = ordered[0];
+  const leadForms = school.rows.filter((r) => r[4] === lead).length;
+  const more = ordered.length - 1;
+  // Two sports read better named than counted: "Football and Basketball
+  // Recruiting Questionnaires", not "Football ... and 1 More Sport".
+  const title =
+    more === 1
+      ? `${school.name} ${lead} and ${ordered[1]} Recruiting Questionnaires`
+      : `${school.name} ${lead} Recruiting Questionnaire${leadForms > 1 ? 's' : ''}` +
+        (more ? ` and ${more} More Sports` : '');
+  const named = ordered.map((s) => s.toLowerCase());
+  const listed =
+    named.length === 1 ? named[0]
+      : named.length <= 5 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`
+      : `${named.slice(0, 4).join(', ')} and ${named.length - 4} more sports`;
   return {
-    title: `${school.name} Recruiting Questionnaires | RecruitGrid`,
+    title,
     description:
-      `Official ${school.name} recruiting questionnaire links for ${sportList}` +
-      `${sports.length > 3 ? ' and more' : ''}. Direct to the athletics department's own form. ` +
+      `Fill out the official ${school.name} recruiting questionnaire${school.rows.length > 1 ? 's' : ''} for ${listed}. ` +
+      `Every link goes straight to the athletics department's own form. ` +
       `${school.level ? school.level + ' · ' : ''}${stateName}.`,
     alternates: { canonical: `https://recruitgrid.app/questionnaires/school/${slug}` },
     openGraph: {
