@@ -7,6 +7,7 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { staffDirectoryBySlug } from '@/lib/staff-directory';
 import { questionnaireSlugForCoachPage } from '@/lib/school-aliases';
 import { sectionsFor, hostOf } from '@/lib/coach-suggest';
+import { sportKey, sportLabel } from '@/lib/camp-directory';
 import {
   STATE_NAMES,
   slugify,
@@ -123,6 +124,25 @@ export default async function CoachFinderPage({ params }) {
   if (!data) notFound();
   const { school, questionnaires, camps, sections, checkedAt } = data;
   const stateName = STATE_NAMES[school.state] || '';
+  const stateLinks = [];
+  if (stateName) {
+    const seen = new Set();
+    const add = (href, label) => {
+      if (seen.has(href)) return;
+      seen.add(href);
+      stateLinks.push({ href, label });
+    };
+    add(`/coaches/state/${slugify(stateName)}`, `${stateName} coaching staff`);
+    for (const [, st, , , sport] of questionnaires?.rows || []) {
+      if (st !== school.state || !sport) continue;
+      add(`/questionnaires/${slugify(sport)}/${slugify(stateName)}`, `${stateName} ${sport.toLowerCase()} questionnaires`);
+    }
+    for (const c of camps) {
+      const key = sportKey(c.sport);
+      if (!key || c.state !== school.state) continue;
+      add(`/camps/${key}/${slugify(stateName)}`, `${stateName} ${sportLabel(key).toLowerCase()} camps`);
+    }
+  }
   const readOn = checkedAt ? new Date(checkedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
   const level = LEVEL_LABEL[school.level] || LEVEL_LABEL[questionnaires?.level] || 'NCAA';
   const host = school.url.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
@@ -302,14 +322,33 @@ export default async function CoachFinderPage({ params }) {
       )}
 
 
-      {stateName && (
-        <p style={{ margin: '0 0 26px', lineHeight: 1.6 }}>
+      {/* State links follow this school's own sports. Until Dec 10 2026 they
+          were hard-coded to basketball, so a football family at Mercer landed
+          on Georgia basketball (or got bounced to the hub when a state had
+          none). Every link here points at a page that exists: a state's
+          questionnaire page for a sport this school has a row in, and a
+          camp page for a sport and state this school is running a camp in. */}
+      {stateLinks.length > 0 && (
+        <p style={{ margin: '0 0 6px', lineHeight: 1.6 }}>
           Also for {stateName}:{' '}
-          <Link href={`/questionnaires/basketball/${slugify(stateName)}`}>{stateName} questionnaires</Link>
-          {' · '}
-          <Link href={`/camps/basketball/${slugify(stateName)}`}>{stateName} camps</Link>
+          {stateLinks.map((l, i) => (
+            <span key={l.href}>
+              {i > 0 && ' · '}
+              <Link href={l.href}>{l.label}</Link>
+            </span>
+          ))}
         </p>
       )}
+      {/* Every coach page points at the two directories in the words families
+          search with (added Dec 10 2026). The questionnaire directory sat
+          around spot 11 in Google, and links from 1,000+ pages tell Google it
+          matters. */}
+      <p style={{ margin: '0 0 26px', lineHeight: 1.6 }}>
+        Every school:{' '}
+        <Link href="/questionnaires">College recruiting questionnaires by state and sport</Link>
+        {' · '}
+        <Link href="/coaches">Coaching staff directories</Link>
+      </p>
 
       <ReadNext slugs={['how-to-email-a-college-coach', 'recruiting-questionnaires', 'how-college-recruiting-works']} />
 
