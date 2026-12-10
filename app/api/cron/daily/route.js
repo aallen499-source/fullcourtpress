@@ -23,6 +23,7 @@ import { GET as setupNudges } from '@/app/api/cron/setup-nudges/route';
 import { GET as firstEmail } from '@/app/api/cron/first-email/route';
 import { GET as challenge } from '@/app/api/cron/challenge/route';
 import { GET as signupReminder } from '@/app/api/cron/signup-reminder/route';
+import { GET as indexNow } from '@/app/api/cron/indexnow/route';
 import { createAdminClient } from '@/lib/supabase-admin';
 
 function isAuthorized(request) {
@@ -58,6 +59,9 @@ export async function GET(request) {
     // no profiles row and are therefore invisible to everything that selects
     // from it. Sends one link, once (supabase/73).
     ['signupReminder', signupReminder],
+    // New sitemap pages to Bing via IndexNow (lib/indexnow.js). Sends
+    // nothing to anyone's inbox; last so it can never delay an email.
+    ['indexNow', indexNow],
     // health USED to run here, last in the fan-out, and that was the flaw.
     // A watchdog inside the process it watches can report anything except the
     // one failure that matters most — the process not running. If this cron
