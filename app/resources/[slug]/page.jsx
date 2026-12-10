@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { GUIDES, guideBySlug } from '@/lib/guides';
+import { GUIDES, PLAYBOOK_GUIDES, guideBySlug } from '@/lib/guides';
 
 // A single guide. Unlike athlete profiles, these are meant to be found, so they
 // are indexed and listed in the sitemap.
@@ -150,11 +150,19 @@ export default async function GuidePage({ params }) {
           Deliberately BELOW the main CTA and deliberately not a button: the
           $79 subscription is worth more than a $19 book, and this must not
           outshout it. */}
-      <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.6, color: 'var(--sub)' }}>
-        Prefer it on paper? This chapter and {others.length} more are in{' '}
-        <Link href="/playbook">the Recruiting Playbook</Link>, one printable PDF with worksheets
-        for your target list, camp budget and coach calls. $19.
-      </p>
+      {g.notInPlaybook ? (
+        <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.6, color: 'var(--sub)' }}>
+          Prefer it on paper? {PLAYBOOK_GUIDES.length} of these guides are in{' '}
+          <Link href="/playbook">the Recruiting Playbook</Link>, one printable PDF with worksheets
+          for your target list, camp budget and coach calls. $19.
+        </p>
+      ) : (
+        <p style={{ margin: '14px 0 0', fontSize: 14, lineHeight: 1.6, color: 'var(--sub)' }}>
+          Prefer it on paper? This chapter and {PLAYBOOK_GUIDES.length - 1} more are in{' '}
+          <Link href="/playbook">the Recruiting Playbook</Link>, one printable PDF with worksheets
+          for your target list, camp budget and coach calls. $19.
+        </p>
+      )}
 
       {/* The free community, quiet and last, for the same reason the Playbook
           line is quiet: neither may outshout the guide's own CTA above.

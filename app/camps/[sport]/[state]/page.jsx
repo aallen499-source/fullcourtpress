@@ -323,7 +323,7 @@ export default async function StateSportCamps({ params }) {
         </>
       )}
 
-      <ReadNext slugs={['are-prospect-camps-worth-it', 'how-to-email-a-college-coach', 'recruiting-timeline-by-grade']} />
+      <ReadNext slugs={['are-prospect-camps-worth-it', 'how-to-email-a-college-coach', sportSlug === 'basketball' ? 'when-to-follow-up-with-college-basketball-coaches' : 'recruiting-timeline-by-grade']} />
 
       <p style={{ marginTop: 30, fontSize: 12.5, color: 'var(--sub)', lineHeight: 1.6 }}>
         Dates and prices are verified against whoever runs the camp, the school&apos;s own page, or the

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { GUIDES } from '@/lib/guides';
+import { PLAYBOOK_GUIDES } from '@/lib/guides';
 
 // Sales page for the paid Playbook PDF.
 //
@@ -103,7 +103,7 @@ export default function PlaybookPage() {
       <h2 style={h2}>Why pay if the chapters are free?</h2>
       <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 22 }}>
         Fair question, and the answer is that they are and they will stay that way. You can read all{' '}
-        {GUIDES.length} on <Link href="/resources">the site</Link> for nothing. The book is the printable
+        {PLAYBOOK_GUIDES.length} on <Link href="/resources">the site</Link> for nothing. The book is the printable
         version: the whole thing in one file, in the order a season happens, with the worksheets that
         aren&apos;t online. Families buy it to have something they can write on at the kitchen table and
         hand to their athlete. If reading on a screen suits you better, the site is right there.
