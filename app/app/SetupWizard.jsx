@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 import { STATE_NAMES } from '@/lib/questionnaire-directory';
 import { genderOfText } from '@/lib/list-matches';
+import { landingLinkFor } from '@/lib/landing-school';
 
 // Three minutes from sign-in to coach-ready.
 //
@@ -61,7 +62,7 @@ const MAX_SETUP_SCHOOLS = 10;
 // The first email is practice, so it goes to a realistic fit before the dream.
 const FIRST_EMAIL_ORDER = { target: 0, safety: 1, dream: 2 };
 
-export default function SetupWizard({ supabase, user, infoForm, film, alreadyPublished = false, publishedSlug = '', athleteGender = '', freeLimit = null, coachCount = 0, role = '', parentEmail = '', onParentAdded, onProfileSaved, onFilmAdded, onCoachesAdded, onChooseCoach, onClose, onFinish, onGoRoster, onWriteFirst }) {
+export default function SetupWizard({ supabase, user, infoForm, film, alreadyPublished = false, publishedSlug = '', athleteGender = '', freeLimit = null, coachCount = 0, role = '', parentEmail = '', landing = null, onParentAdded, onProfileSaved, onFilmAdded, onCoachesAdded, onChooseCoach, onClose, onFinish, onGoRoster, onWriteFirst }) {
   const thisYear = new Date().getFullYear();
   const gradYears = Array.from({ length: 7 }, (_, i) => String(thisYear + i));
   const [step, setStep] = useState(0);
@@ -112,6 +113,18 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     { school: '', level: 'D2', tier: 'target' },
     { school: '', level: 'NAIA', tier: 'safety' },
   ]);
+  // The school they were looking at when they found RecruitGrid
+  // (lib/landing-school.js), put in the first box once, and only while that
+  // box is still empty. It is a filled-in row like any other: they can change
+  // it, and nothing is added until they finish this step.
+  const landingUsed = useRef(false);
+  useEffect(() => {
+    if (!landing || landingUsed.current) return;
+    landingUsed.current = true;
+    setSchools((all) => (all[0].school.trim()
+      ? all
+      : [{ school: landing.name, level: LEVELS.includes(landing.level) ? landing.level : 'D1', tier: 'target', landing: true }, ...all.slice(1)]));
+  }, [landing]);
   // Coach lookups for the schools step, keyed by "school|level" so editing a
   // row asks again and an unchanged row is never asked twice. `declined`
   // holds the rows whose suggestion was unticked.
@@ -149,7 +162,8 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     const l = lookups[rowKey(r)];
     return l?.status === 'done' && l.data?.best?.email ? l.data : null;
   };
-  const setRow = (i, patch) => setSchools((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  // Retyping the landing school's box makes it an ordinary row.
+  const setRow = (i, patch) => setSchools((all) => all.map((x, j) => (j === i ? { ...x, ...patch, ...(patch.school !== undefined ? { landing: false } : {}) } : x)));
 
   const set = (patch) => {
     setF((prev) => ({ ...prev, ...patch }));
@@ -484,8 +498,10 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                   {dir ? 'Coaching staff ↗' : 'Search for the coaching staff ↗'}
                 </a>
               );
+              const landingLink = r.landing ? landingLinkFor(landing, f.sport, gender) : null;
               return (
-                <div key={i} className="setup-school">
+                <div key={i} className={r.landing ? 'setup-school setup-school-landing' : 'setup-school'}>
+                  {r.landing && <div className="setup-landing-tag">You were looking at this one</div>}
                   <input
                     autoFocus={i === 0}
                     value={r.school}
@@ -519,6 +535,12 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                     ) : (
                       <div className="setup-coach-none">{staffLink}</div>
                     )
+                  )}
+                  {landingLink && (
+                    <div className="setup-coach-none">
+                      {'Questionnaire: '}
+                      <a className="staff-link" href={landingLink.href} target="_blank" rel="noopener noreferrer">{`${landingLink.label} \u2197`}</a>
+                    </div>
                   )}
                 </div>
               );

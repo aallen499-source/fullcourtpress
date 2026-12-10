@@ -31,6 +31,7 @@ import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } 
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender, finderSportForProfile, mergeFinderRows, filterFinderRows, divisionChips } from '@/lib/college-finder';
 import { schoolKeys } from '@/lib/coach-finder';
+import { landingSchoolOf, landingLinkFor, onRoster } from '@/lib/landing-school';
 
 const TABS = [
   { id: 'roster', label: 'Coach Roster' },
@@ -381,6 +382,12 @@ export default function AppHome() {
   // The 3-minute setup (SetupWizard.jsx). Opens by itself once for a brand-new
   // athlete; after that only from the Finish setup button.
   const [setupOpen, setSetupOpen] = useState(false);
+  // The school they were looking at when they found RecruitGrid
+  // (lib/landing-school.js). Offered back in setup and, while the list is
+  // empty, in a strip on the Roster.
+  const [landingSchool, setLandingSchool] = useState(null);
+  const [landingHidden, setLandingHidden] = useState(false);
+  const [landingBusy, setLandingBusy] = useState(false);
   // When this page was loaded. The Today list reads the clock through this so
   // rendering stays pure; a day-old tab refreshes on next open anyway.
   const [loadedAt] = useState(() => Date.now());
@@ -2227,6 +2234,53 @@ export default function AppHome() {
     if (row.public_published) setPublished(true);
   }
 
+  useEffect(() => {
+    const at = landingSchoolOf(user);
+    if (!at) return undefined;
+    let live = true;
+    fetch(`/api/landing-school?kind=${at.kind}&slug=${at.slug}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!live || !d?.school) return;
+        let hidden = false;
+        try { hidden = localStorage.getItem('rg-landing-hidden') === at.slug; } catch { /* no storage */ }
+        setLandingHidden(hidden);
+        setLandingSchool({ ...d.school, slug: at.slug });
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [user]);
+
+  function hideLanding() {
+    try { localStorage.setItem('rg-landing-hidden', landingSchool?.slug || ''); } catch { /* no storage */ }
+    setLandingHidden(true);
+  }
+
+  async function addLandingSchool() {
+    if (!landingSchool || landingBusy) return;
+    setLandingBusy(true);
+    const { data, error } = await supabase
+      .from('coaches')
+      .insert({
+        user_id: user.id,
+        name: 'Coaching Staff',
+        email: null,
+        school: landingSchool.name,
+        level: landingSchool.level || null,
+        tier: 'target',
+        sport: infoForm.sport || null,
+        status: 'not_contacted',
+      })
+      .select()
+      .single();
+    setLandingBusy(false);
+    if (error) {
+      alert(saveErrorMessage(error, 'coach'));
+      return;
+    }
+    setCoaches((cs) => [data, ...cs]);
+  }
+
   function closeSetup() {
     setSetupOpen(false);
     // The quiz answers have done their job once setup is closed; leaving them
@@ -3714,6 +3768,27 @@ export default function AppHome() {
               </button>
             </div>
           )}
+
+          {coaches.length === 0 && role !== 'coach' && landingSchool && !landingHidden && (() => {
+            const link = landingLinkFor(landingSchool, infoForm.sport, athleteGender);
+            return (
+              <div className="landing-strip">
+                <div className="landing-strip-text">
+                  <b>{`You found us looking at ${landingSchool.name}.`}</b>
+                  {link ? ' Start your list with it, and fill out their questionnaire while you\u2019re here.' : ' Start your list with it.'}
+                </div>
+                <button type="button" className="btn ghost small" onClick={addLandingSchool} disabled={landingBusy}>
+                  {landingBusy ? 'Adding…' : `Add ${landingSchool.name}`}
+                </button>
+                {link && (
+                  <a className="staff-link" href={link.href} {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                    {`${link.label} \u2197`}
+                  </a>
+                )}
+                <button type="button" className="landing-strip-x" aria-label="Hide this" onClick={hideLanding}>×</button>
+              </div>
+            );
+          })()}
 
           {coaches.length === 0 ? (
             <div className="empty">
@@ -6067,7 +6142,7 @@ export default function AppHome() {
           campWindowDays={45}
           finder={finderTeaser}
           onClose={() => setUpgradeReason(null)}
-          onComparePlans={() => setCurrentTab('plans')}
+          onComparePlans={() => setActiveTab('plans')}
           onCheckout={startCheckout}
           parentEmail={profile?.parent_email || ''}
           parentSentTo={parentPitchSentTo || maskEmail(user?.app_metadata?.rg_parent_pitch?.to?.slice(-1)[0])}
@@ -6194,6 +6269,7 @@ export default function AppHome() {
           freeLimit={isFreeTier ? FREE_COACH_LIMIT : null}
           coachCount={spotsUsed}
           role={role || ''}
+          landing={landingSchool && !onRoster(coaches, landingSchool.name) ? landingSchool : null}
           parentEmail={profile?.parent_email || ''}
           onParentAdded={(email, confirmed) => setProfile((prev) => prev && {
             ...prev,

@@ -3352,3 +3352,49 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   color: var(--sub);
   white-space: nowrap;
 }
+
+/* The school a family found us on (lib/landing-school.js), Dec 10 2026. */
+.setup-school-landing {
+  border: 2px solid var(--gold);
+  background: #fffaf0;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.setup-landing-tag {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: var(--gold);
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.landing-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-left: 4px solid var(--gold);
+  background: var(--paper);
+  padding: 10px 12px;
+  margin: 0 0 14px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.landing-strip-text {
+  flex: 1 1 260px;
+}
+
+.landing-strip-x {
+  background: none;
+  border: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--sub);
+  cursor: pointer;
+  padding: 2px 4px;
+}
