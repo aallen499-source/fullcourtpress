@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { permanentRedirect } from 'next/navigation';
 import ReadNext from '@/app/ReadNext';
 import { allStaffDirectories } from '@/lib/staff-directory';
-import { STATE_NAMES, slugify, stateSlugToCode } from '@/lib/questionnaire-directory';
+import { createClient } from '@supabase/supabase-js';
+import { STATE_NAMES, slugify, stateSlugToCode, getAllQuestionnaires, directoryIndex } from '@/lib/questionnaire-directory';
+import { campIndex, sportLabel } from '@/lib/camp-directory';
 
 // The schools in one state: /coaches/state/nevada.
 //
@@ -18,6 +20,26 @@ function load(stateSlug) {
   if (!code) return null;
   const rows = allStaffDirectories().filter((r) => r.state === code);
   return rows.length ? { code, rows } : null;
+}
+
+// The sports this state actually has pages for. Until Dec 10 2026 the links at
+// the foot of this page were hard-coded to basketball, so a football family
+// landed on basketball (or got bounced to the hub in a state with none). Both
+// indexes are the same ones the sitemap and hubs build from, so every link
+// here is a page that exists.
+async function loadSportLinks(code) {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    { auth: { persistSession: false } }
+  );
+  const [all, camps] = await Promise.all([getAllQuestionnaires(supabase), campIndex(supabase)]);
+  const pick = (index) =>
+    Object.entries(index)
+      .map(([sport, states]) => ({ sport, count: (states.find((x) => x.state === code) || {}).count || 0 }))
+      .filter((x) => x.count > 0)
+      .sort((a, b) => a.sport.localeCompare(b.sport));
+  return { questionnaires: pick(directoryIndex(all)), camps: pick(camps) };
 }
 
 export async function generateMetadata({ params }) {
@@ -40,6 +62,8 @@ export default async function CoachesByState({ params }) {
   if (!data) permanentRedirect('/coaches');
   const { code, rows } = data;
   const name = STATE_NAMES[code];
+  const stateSlug2 = slugify(name);
+  const sportLinks = await loadSportLinks(code);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -110,11 +134,33 @@ export default async function CoachesByState({ params }) {
         <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>Start free →</Link>
       </div>
 
+      {sportLinks.questionnaires.length > 0 && (
+        <p style={{ margin: '0 0 6px', lineHeight: 1.6 }}>
+          {name} questionnaires:{' '}
+          {sportLinks.questionnaires.map((x, i) => (
+            <span key={x.sport}>
+              {i > 0 && ' · '}
+              <Link href={`/questionnaires/${slugify(x.sport)}/${stateSlug2}`}>{x.sport} ({x.count})</Link>
+            </span>
+          ))}
+        </p>
+      )}
+      {sportLinks.camps.length > 0 && (
+        <p style={{ margin: '0 0 6px', lineHeight: 1.6 }}>
+          {name} camps:{' '}
+          {sportLinks.camps.map((x, i) => (
+            <span key={x.sport}>
+              {i > 0 && ' · '}
+              <Link href={`/camps/${x.sport}/${stateSlug2}`}>{sportLabel(x.sport)} ({x.count})</Link>
+            </span>
+          ))}
+        </p>
+      )}
       <p style={{ margin: '0 0 26px', lineHeight: 1.6 }}>
-        Also for {name}:{' '}
-        <Link href={`/questionnaires/basketball/${slugify(name)}`}>{name} questionnaires</Link>
+        Every school:{' '}
+        <Link href="/questionnaires">College recruiting questionnaires by state and sport</Link>
         {' · '}
-        <Link href={`/camps/basketball/${slugify(name)}`}>{name} camps</Link>
+        <Link href="/camps">College camps by state and sport</Link>
       </p>
 
       <ReadNext slugs={['how-to-email-a-college-coach', 'how-college-recruiting-works', 'recruiting-questionnaires']} />
