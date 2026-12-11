@@ -4128,6 +4128,21 @@ export default function AppHome() {
                           }
                           return null;
                         })()}
+                      {/* Resend reported this address bounced (supabase/88,
+                          2026-12-11). Usually the coach changed jobs; saving a
+                          new address clears it. */}
+                      {c.email_bounced_at && (
+                        <div className="name-sub" style={{ marginTop: 4, color: 'var(--red)', fontWeight: 600 }}>
+                          ⚠ Email bounced. This address no longer works; the coach may have moved.{' '}
+                          <button
+                            type="button"
+                            onClick={() => openEditCoach(c)}
+                            style={{ background: 'none', border: 0, padding: 0, color: 'inherit', textDecoration: 'underline', font: 'inherit', cursor: 'pointer' }}
+                          >
+                            Update it
+                          </button>
+                        </div>
+                      )}
                       {c.next_step_on && (() => {
                         const today = dayString(new Date());
                         const soon = dayString(new Date(Date.now() + 7 * 86400000));

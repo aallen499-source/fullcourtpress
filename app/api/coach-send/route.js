@@ -27,11 +27,14 @@ export async function POST(request) {
   const admin = createAdminClient();
   const [{ data: profile }, { data: coach }] = await Promise.all([
     admin.from('profiles').select('id, name, email, is_owner, parent_email, parent_confirmed_email').eq('id', user.id).maybeSingle(),
-    admin.from('coaches').select('id, user_id, email, status').eq('id', coachId).eq('user_id', user.id).maybeSingle(),
+    admin.from('coaches').select('id, user_id, email, status, email_bounced_at').eq('id', coachId).eq('user_id', user.id).maybeSingle(),
   ]);
   if (!profile || !coach) return Response.json({ error: 'That coach isn’t on your roster.' }, { status: 404 });
   if (!earlyAccess(profile, await ownerEmails(admin)).coachSend) return Response.json({ error: 'Not available yet.' }, { status: 403 });
 
+  // Resend refuses an address that bounced once, so a second try only looks
+  // like it sent (supabase/88). A new address clears this.
+  if (coach.email_bounced_at) return Response.json({ error: 'That coach’s email bounced last time, so it no longer works. Update the address on your roster first.' }, { status: 400 });
   const to = coachAddresses(coach.email);
   if (!to.length) return Response.json({ error: 'This coach doesn’t have a working email on your roster yet.' }, { status: 400 });
   const replyTo = validEmail(profile.email) ? profile.email.trim() : user.email;
