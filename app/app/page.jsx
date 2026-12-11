@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import * as tus from 'tus-js-client';
 import { createClient } from '@/lib/supabase-browser';
+import { looksLikeSchoolEmail } from '@/lib/school-email';
 import { DEFAULT_TEMPLATES, fillMergeTags } from '@/lib/default-templates';
 
 import { D1_SCHOOLS, D2_SCHOOLS, D3_JUCO_SCHOOLS } from '@/lib/college-data';
@@ -5281,6 +5282,14 @@ export default function AppHome() {
                 <input type="email" value={infoForm.email} onChange={(e) => setInfoForm({ ...infoForm, email: e.target.value })} />
               </div>
             </div>
+            {/* The address coaches reply to (Dec 11 2026). School accounts can
+                filter outside mail and usually close at graduation, so a coach's
+                reply may never arrive. A note only; saving still works. */}
+            {role !== 'coach' && looksLikeSchoolEmail(infoForm.email || user?.email) && (
+              <div className="hint" style={{ marginTop: -6, marginBottom: 12 }}>
+                Coaches will reply to this email. School emails can block outside mail and usually end at graduation, so a personal email is safer.
+              </div>
+            )}
             {role !== 'coach' && (
               <div className="field">
                 <label>Your phone</label>
