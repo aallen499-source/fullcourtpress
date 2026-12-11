@@ -37,6 +37,15 @@ function Block({ b }) {
       </div>
     );
   }
+  // A printable file that goes with the guide (a PDF in public/).
+  if (b.type === 'download') {
+    return (
+      <div className="guide-tool">
+        <div className="guide-tool-title">{b.title}</div>
+        <p>{b.text} <a href={b.href} download>{b.link} ↓</a></p>
+      </div>
+    );
+  }
   if (b.type === 'example') {
     return (
       <figure className="guide-example">
