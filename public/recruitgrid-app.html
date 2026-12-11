@@ -30,822 +30,401 @@
      it takes the name from apple-mobile-web-app-title and the icon from the
      apple-touch-icon above — so both routes have to be declared. -->
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#17181A">
+<meta name="theme-color" content="#16151A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="RecruitGrid">
-<!-- Fonts from our own server since 2026-12-07, not Google: the same files
-     and rules the rest of the site uses (public/fonts/fonts.css). -->
+<!-- Fonts from our own server, not Google: the same files and rules the rest
+     of the site uses (public/fonts/fonts.css). Newsreader is the serif for
+     headings (the 2027 redesign); Anton is only the wordmark now. -->
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/anton-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<!-- Redesigned Dec 2026 (mockup: Desktop/recruitgrid-graphics/mockups/
+     home-overhaul.html, approved by Angela). Rules for this page:
+     - Plain copy for a cautious parent. No pill badges, icon boxes or
+       shadow cards; 1px borders on warm off-white.
+     - No founder photo (her call). No "Most popular".
+     - No invented numbers. The counts and the camp table come from the
+       database in app/route.js. The athlete in the two previews is made up
+       and coaches show only as "Head Coach".
+     - No competitor is named, and no competitor's price.
+     - No em dashes and no serial comma in anything a reader sees. -->
 <style>
   :root{
-    /* "Option A" — court black + gold */
-    --turf:#16151A;
-    --turf-2:#262530;
-    --chalk:#F0F0EE;
-    --paper:#FAFAF8;
+    --paper:#FAF7F1;
+    --card:#FFFDF9;
+    --ink:#1B1A17;
+    --body:#3E3B35;
+    --sub:#6F6A60;
+    --line:#E5DFD3;
+    --line2:#D8D0C0;
     --gold:#E8B23B;
-    --gold-dim:#C99A34;
-    --ink:#17181A;
-    --sub:#5C5C62;
-    --line:rgba(22,21,26,0.14);
-    --red:#D64545;
-    --blue:#3D6E8C;
-    --green:#3F7A4E;
-    --display: 'Anton', sans-serif;
-    --mono: 'JetBrains Mono', monospace;
-    --body: 'Inter', sans-serif;
+    --gold-ink:#B8871F;
+    --gold-soft:#F6EBD3;
+    --green:#2F6B40;
+    --dark:#16151A;
+    --serif:'Newsreader','Newsreader Fallback',Georgia,serif;
+    --sans:'Inter','Inter Fallback',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
   }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    background:var(--chalk);
-    color:var(--ink);
-    font-family:var(--body);
-    -webkit-font-smoothing:antialiased;
-  }
-  .app{max-width:1100px;margin:0 auto;padding:0 20px 80px;}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--paper);color:var(--body);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 32px}
 
-  /* HEADER */
-  .hero{
-    background:
-      repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 2px, transparent 2px 46px),
-      linear-gradient(180deg, var(--turf) 0%, var(--turf-2) 100%);
-    color:var(--paper);
-    margin:0 -20px 0;
-    padding:28px 20px 22px;
-    position:relative;
-    overflow:hidden;
-  }
-  .hero-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;}
-  .wordmark{
-    font-family:var(--display);
-    font-size:clamp(28px,5vw,42px);
-    letter-spacing:0.5px;
-    text-transform:uppercase;
-    line-height:0.9;
-    color:var(--paper);
-  }
-  .wordmark span{color:var(--gold);}
-  .tagline{
-    font-family:var(--mono);
-    font-size:11px;
-    letter-spacing:1.5px;
-    text-transform:uppercase;
-    color:rgba(239,242,236,0.6);
-    margin-top:4px;
-  }
-  .season-tag{
-    font-family:var(--mono);
-    font-size:11px;
-    color:var(--gold);
-    border:1px solid rgba(232,178,59,0.5);
-    padding:5px 10px;
-    border-radius:2px;
-    letter-spacing:1px;
-    white-space:nowrap;
-  }
+  /* Top bar: the same slim black bar as every other public page
+     (app/SiteNav.jsx and .site-nav in app/globals.css), copied because this
+     page doesn't go through the React layout. */
+  .bar{background:var(--dark);color:#FAFAF8}
+  .bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:60px;padding-top:10px;padding-bottom:10px}
+  .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#FAFAF8;font-family:'Anton','Anton Fallback',sans-serif;text-transform:uppercase;font-size:1.15rem;letter-spacing:.3px}
+  .brand img{height:26px;width:auto;display:block}
+  .brand span span{color:var(--gold)}
+  .wel-nav{display:flex;align-items:center;gap:16px;font-size:.875rem}
+  .wel-nav a{color:#D6D6D9;text-decoration:none}
+  .wel-nav a:hover{color:#FAFAF8}
+  .wel-nav a.go{background:var(--gold);color:var(--ink);font-weight:700;font-size:.75rem;padding:.375rem .625rem;border-radius:.25rem}
+  .wel-nav a.go:hover{background:#C99A34;color:var(--ink)}
 
-  /* SCOREBOARD */
-  .scoreboard{
-    margin-top:22px;
-    display:grid;
-    grid-template-columns:repeat(4,1fr);
-    border:1px solid rgba(239,242,236,0.18);
-    border-radius:4px;
-    overflow:hidden;
-  }
-  .stat{
-    padding:14px 10px 12px;
-    text-align:center;
-    border-right:1px solid rgba(239,242,236,0.18);
-  }
-  .stat:last-child{border-right:none;}
-  .stat-num{
-    font-family:var(--mono);
-    font-weight:700;
-    font-size:clamp(22px,4vw,32px);
-    color:var(--gold);
-    font-variant-numeric:tabular-nums;
-    line-height:1;
-  }
-  .stat-label{
-    font-family:var(--mono);
-    font-size:9.5px;
-    letter-spacing:1px;
-    text-transform:uppercase;
-    color:rgba(239,242,236,0.65);
-    margin-top:6px;
-  }
+  /* Hero */
+  .hero{padding:72px 0 64px;border-bottom:1px solid var(--line)}
+  .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;grid-template-areas:"copy card" "more card";column-gap:56px;align-items:start}
+  .h-copy{grid-area:copy}.h-more{grid-area:more}.h-card{grid-area:card}
+  h1{font-family:var(--serif);font-weight:500;font-size:54px;line-height:1.08;letter-spacing:-.6px;color:var(--ink)}
+  .lede{margin-top:22px;font-size:19px;line-height:1.6;max-width:520px}
+  .notsvc{margin-top:12px;font-size:16px;color:var(--sub);max-width:520px}
+  .ctas{margin-top:30px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .btn{display:inline-block;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:16px;padding:14px 22px;border-radius:8px;border:1px solid var(--ink);cursor:pointer;font-family:var(--sans)}
+  .btn:hover{background:#33312C}
+  .btn.line{background:transparent;color:var(--ink);border-color:var(--line2)}
+  .btn.line:hover{background:var(--card)}
+  .fine{margin-top:16px;font-size:14px;color:var(--sub)}
+  .wel-gift{display:inline-block;margin-top:10px;font-size:14px;font-weight:600;color:var(--gold-ink);text-decoration:none}
+  .wel-gift:hover{text-decoration:underline}
+  .facts{margin-top:40px;display:flex;border-top:1px solid var(--line);padding-top:22px;gap:36px}
+  .facts div{font-size:14px;color:var(--sub)}
+  .facts b{display:block;font-family:var(--serif);font-size:30px;font-weight:500;color:var(--ink);line-height:1.1}
 
-  /* NAV */
-  .nav{
-    display:flex;
-    gap:2px;
-    margin:0 -20px;
-    padding:0 20px;
-    background:var(--paper);
-    border-bottom:1px solid var(--line);
-    overflow-x:auto;
-  }
-  .nav button{
-    font-family:var(--mono);
-    font-size:12px;
-    letter-spacing:0.5px;
-    text-transform:uppercase;
-    background:none;
-    border:none;
-    padding:14px 16px 12px;
-    color:var(--sub);
-    cursor:pointer;
-    border-bottom:3px solid transparent;
-    white-space:nowrap;
-  }
-  .nav button.active{color:var(--ink);border-bottom-color:var(--gold);font-weight:700;}
-  .nav button:hover{color:var(--ink);}
+  /* Previews (Sunday update, Coach Roster) */
+  .frame{background:var(--card);border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+  .frame-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+  .frame-top b{color:var(--ink);font-weight:600}
+  .mail{padding:22px 22px 18px}
+  .mail h3{font-family:var(--serif);font-weight:600;font-size:24px;color:var(--ink)}
+  .mail .ms{font-size:13px;color:var(--sub);margin-top:2px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+  .stat{border:1px solid var(--line);border-radius:8px;padding:10px 8px;text-align:center}
+  .stat b{display:block;font-size:24px;color:var(--ink);line-height:1.1}
+  .stat.g b{color:var(--gold-ink)}
+  .stat span{font-size:12px;color:var(--sub);line-height:1.3;display:block}
+  .ml{margin-top:16px;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--sub)}
+  .mrow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .mrow:last-child{border-bottom:0}
+  .mrow span{color:var(--sub);font-size:13px;white-space:nowrap}
+  .ask{margin-top:14px;background:var(--gold-soft);border-left:3px solid var(--gold);padding:11px 13px;font-size:14px;color:#4B3F22}
+  .ask b{display:block;font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:#8A6412;margin-bottom:3px}
+  .caption{margin-top:12px;font-size:13px;color:var(--sub)}
 
-  .panel{padding:24px 0 0;}
-  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
-  h2{
-    font-family:var(--display);
-    text-transform:uppercase;
-    letter-spacing:0.5px;
-    font-size:22px;
-    margin:0;
-  }
-  .btn{
-    font-family:var(--body);
-    font-weight:700;
-    font-size:13px;
-    background:var(--turf);
-    color:var(--paper);
-    border:none;
-    padding:10px 16px;
-    border-radius:3px;
-    cursor:pointer;
-  }
-  .btn:hover{background:var(--turf-2);}
-  .btn.gold{background:var(--gold);color:var(--ink);}
-  .btn.gold:hover{background:var(--gold-dim);}
-  .btn.ghost{background:transparent;color:var(--turf);border:1px solid var(--line);}
-  .btn.small{padding:6px 10px;font-size:12px;}
-  .btn.danger{background:transparent;color:var(--red);}
+  /* Sections */
+  section{padding:72px 0;border-bottom:1px solid var(--line)}
+  h2{font-family:var(--serif);font-weight:500;font-size:38px;line-height:1.15;letter-spacing:-.3px;color:var(--ink);max-width:720px}
+  .intro{margin-top:14px;font-size:18px;max-width:680px}
 
-  /* EMPTY STATE */
-  .empty{
-    border:1px dashed var(--line);
-    border-radius:6px;
-    padding:40px 20px;
-    text-align:center;
-    color:var(--sub);
-  }
-  .empty b{display:block;color:var(--ink);font-family:var(--display);font-size:18px;text-transform:uppercase;margin-bottom:6px;letter-spacing:0.3px;}
+  /* Camp table (rows filled from the database by app/route.js) */
+  .camps-scroll{margin-top:30px;background:var(--card);border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+  table.camps{width:100%;border-collapse:collapse;font-size:15px}
+  .camps th{text-align:left;font-size:12px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--sub);padding:12px 16px;border-bottom:1px solid var(--line2);background:#F5F0E6}
+  .camps td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+  .camps tr:last-child td{border-bottom:0}
+  .camps td.s{font-weight:600;color:var(--ink)}
+  .camps td.s a{text-decoration:none}
+  .camps td.s a:hover{text-decoration:underline}
+  .camps .dv{font-size:12px;color:var(--sub);display:block;font-weight:400}
+  .camps .ck{color:var(--green);font-size:13px;white-space:nowrap}
+  .camps .nw{white-space:nowrap}
+  .camps .m-only{display:none}
+  .more{margin-top:16px;font-size:15px}
+  .more a{color:var(--ink);font-weight:600}
 
-  /* ROSTER TABLE */
-  .roster-table{width:100%;border-collapse:collapse;}
-  .roster-table th{
-    font-family:var(--mono);
-    font-size:10.5px;
-    text-transform:uppercase;
-    letter-spacing:0.8px;
-    color:var(--sub);
-    text-align:left;
-    padding:0 10px 8px;
-    border-bottom:2px solid var(--ink);
-  }
-  .roster-table td{
-    padding:12px 10px;
-    border-bottom:1px solid var(--line);
-    vertical-align:middle;
-    font-size:14px;
-  }
-  .roster-table tr:hover td{background:rgba(23,24,26,0.03);}
-  .jersey{
-    width:34px;height:34px;border-radius:50%;
-    background:var(--turf);color:var(--gold);
-    display:flex;align-items:center;justify-content:center;
-    font-family:var(--mono);font-weight:700;font-size:12px;
-    flex-shrink:0;
-  }
-  .name-cell{display:flex;align-items:center;gap:10px;}
-  .name-main{font-weight:700;}
-  .name-sub{font-size:12px;color:var(--sub);}
-  .status-pill{
-    font-family:var(--mono);
-    font-size:10.5px;
-    text-transform:uppercase;
-    letter-spacing:0.5px;
-    padding:4px 9px;
-    border-radius:20px;
-    display:inline-block;
-    border:1px solid transparent;
-  }
-  .status-not_contacted{background:rgba(91,101,93,0.12);color:var(--sub);}
-  .status-contacted{background:rgba(61,110,140,0.12);color:var(--blue);}
-  .status-followup{background:rgba(232,178,59,0.18);color:var(--gold-dim);}
-  .status-responded{background:rgba(63,122,78,0.15);color:var(--green);}
-  .status-committed{background:var(--turf);color:var(--gold);}
-  .status-considering{background:rgba(91,101,93,0.12);color:var(--sub);}
-  .status-registered{background:rgba(61,110,140,0.12);color:var(--blue);}
-  .status-attended{background:rgba(63,122,78,0.15);color:var(--green);}
+  /* Roster preview */
+  .split{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;align-items:center}
+  .steps{margin-top:26px;list-style:none}
+  .steps li{padding:14px 0;border-top:1px solid var(--line);font-size:16px}
+  .steps li b{color:var(--ink)}
+  .roster{width:100%;border-collapse:collapse;font-size:14px}
+  .roster th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--sub);padding:10px 14px;border-bottom:1px solid var(--line)}
+  .roster td{padding:11px 14px;border-bottom:1px solid var(--line)}
+  .roster tr:last-child td{border-bottom:0}
+  .tag{font-size:12px;border:1px solid var(--line2);border-radius:4px;padding:1px 6px;color:var(--sub)}
+  .open{color:var(--gold-ink);font-weight:600}
+  .muted{color:var(--sub)}
 
-  .camp-card{border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:14px 16px;margin-bottom:12px;}
-  .camp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;}
-  .camp-name{font-weight:700;font-size:15px;}
-  .camp-meta{font-family:var(--mono);font-size:11px;color:var(--sub);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;}
-  .camp-coaches{font-size:12.5px;color:var(--sub);margin-top:8px;}
-  .camp-coaches b{color:var(--ink);}
+  /* Comparison. No competitor is named on purpose: describing the two
+     models honestly doesn't require keeping someone else's pricing and
+     feature set accurate. Every claim in the right column is something this
+     product actually does. */
+  .compare{display:grid;grid-template-columns:1fr 1fr;margin-top:30px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:var(--card)}
+  .compare>div{padding:26px 28px}
+  .compare>div+div{border-left:1px solid var(--line2)}
+  .compare h3{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:10px}
+  .compare ul{list-style:none}
+  .compare li{padding:9px 0;border-top:1px solid var(--line);font-size:15px}
 
-  /* WELCOME / INTRO SCREEN */
-  /* Hero leads with the hook, not the essay. The long "Organization creates
-     opportunity" copy still exists. It just moved below the fold, where
-     someone already interested will read it, instead of being the first
-     thing between a visitor and the sign-up button. */
-  /* The mark carries the branding on its own here — there is deliberately no
-     text wordmark beside it. The name still reaches search engines and screen
-     readers through the <title>, the meta description and the img alt. */
-  .wel-logo{
-    display:block;margin:0 auto 20px;width:auto;
-    height:clamp(84px,9vw,120px);
-  }
-  /* Two lines, set by the explicit <br>. The second sentence is the long one,
-     so both the width and the size are chosen to keep it on one line, an
-     earlier draft wrapped at 26ch and orphaned the last word onto a third
-     line, which also made the headline look pinched against the 860px cards
-     below. 34px was picked to leave ~60px of slack so it survives font
-     rendering differences across machines; the current second line is
-     shorter than the one that was measured, so there is more room than that. */
-  .wel-headline{
-    font-family:var(--body);font-weight:800;
-    font-size:clamp(24px,3.2vw,34px);line-height:1.16;letter-spacing:-0.4px;
-    color:var(--paper);margin:0 auto;max-width:860px;
-  }
-  .wel-headline span{color:var(--gold);}
-  .wel-subhead{
-    font-size:16.5px;line-height:1.6;color:rgba(239,242,236,0.72);
-    max-width:56ch;margin:16px auto 0;
-  }
-  @media(max-width:520px){
-      }
+  /* What's included */
+  .inc{display:grid;grid-template-columns:1fr 1fr;column-gap:56px;margin-top:26px}
+  .inc div{padding:16px 0;border-top:1px solid var(--line)}
+  .inc b{display:block;color:var(--ink);font-weight:600}
+  .inc span{font-size:15px}
 
-  /* This page is served raw by app/route.js, so it never gets the React
-     layout's <footer>. These links have to live here or the landing page
-     ships with no route to the privacy policy at all. */
-  .wel-list{margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 34px;}
-  .wel-list>div{padding:14px 0;border-top:1px solid var(--line);}
-  .wel-list dt{font-weight:700;font-size:14.5px;color:var(--ink);margin-bottom:4px;}
-  .wel-list dd{margin:0;font-size:13.5px;line-height:1.6;color:var(--sub);}
-  @media(max-width:640px){ .wel-list{grid-template-columns:1fr;} }
+  /* Founder note: Angela's own words, confirmed with her. No photo, and
+     never her last name. Don't embellish this. */
+  .letter{max-width:700px}
+  .letter p{font-family:var(--serif);font-size:21px;line-height:1.6;color:var(--ink);margin-top:16px;max-width:640px}
+  .sig{margin-top:22px;font-family:var(--serif);font-size:26px;font-style:italic;color:var(--ink)}
+  .sig span{display:block;font-family:var(--sans);font-style:normal;font-size:14px;color:var(--sub);margin-top:2px}
+  .sig a{color:var(--sub)}
 
+  /* Directory links. Not decoration: the homepage holds most of the site's
+     authority, and without these the directory pages are reachable only
+     through sitemap.xml, which passes none of it. */
+  .dirs{list-style:none;margin-top:22px;max-width:760px}
+  .dirs li{padding:14px 0;border-top:1px solid var(--line);font-size:16px}
+  .dirs a{color:var(--ink);font-weight:600}
 
-  .wel-founder{
-    margin:34px auto 0;padding:22px 24px;
-    background:var(--paper);border:1px solid var(--line);border-radius:8px;
-    max-width:62ch;
-  }
-  .wel-dirs{
-    margin:22px auto 0;padding:20px 24px;
-    background:var(--paper);border:1px solid var(--line);border-radius:8px;
-    max-width:62ch;
-  }
-  .wel-dirs b{display:block;font-size:15px;margin-bottom:10px;color:var(--ink);}
-  .wel-dirs p{margin:0 0 10px;font-size:14px;line-height:1.6;color:var(--sub);}
-  .wel-dirs p:last-child{margin-bottom:0;}
-  .wel-dirs a{color:var(--ink);font-weight:600;}
-  .wel-founder b{display:block;font-size:15px;margin-bottom:8px;color:var(--ink);}
-  .wel-founder p{margin:0;font-size:14.5px;line-height:1.65;color:var(--sub);}
-  .wel-founder-by{
-    margin-top:12px;font-family:var(--mono);font-size:11px;
-    letter-spacing:0.8px;text-transform:uppercase;color:var(--sub);
-  }
-  .wel-founder-by a{color:var(--ink);}
-  .wel-foot{
-    margin-top:40px;padding-top:20px;border-top:1px solid var(--line);
-    display:flex;justify-content:center;gap:8px;flex-wrap:wrap;
-    font-size:12px;color:var(--sub);
-  }
-  .wel-foot a{color:var(--sub);text-decoration:underline;}
-  .wel-foot a:hover{color:var(--ink);}
+  .close{padding:72px 0 90px}
+  .foot{border-top:1px solid var(--line);padding:22px 0;font-size:13px;color:var(--sub)}
+  .foot .wrap{display:flex;gap:18px;flex-wrap:wrap}
+  .foot a{text-decoration:none}
+  .foot a:hover{text-decoration:underline;color:var(--ink)}
 
-  .wel-nav{
-    position:absolute;top:18px;right:20px;display:flex;gap:18px;align-items:center;z-index:2;
+  @media (max-width:860px){
+    .wrap{padding:0 20px}
+    .split,.compare,.inc{grid-template-columns:1fr}
+    .split{gap:32px}
+    .hero{padding:44px 0}
+    .hero .wrap{grid-template-columns:1fr;grid-template-areas:"copy" "card" "more";row-gap:26px}
+    h1{font-size:38px}
+    h2{font-size:30px}
+    .lede{font-size:17px;margin-top:14px}
+    .ctas{margin-top:22px}
+    .facts{margin-top:22px;gap:20px}
+    .mail{padding:18px 16px 14px}
+    .compare>div+div{border-left:0;border-top:1px solid var(--line2)}
+    section{padding:52px 0}
+    .camps th:nth-child(4),.camps td:nth-child(4){display:none}
   }
-  .wel-nav a{
-    font-family:var(--mono);font-size:11px;letter-spacing:1px;text-transform:uppercase;
-    color:rgba(239,242,236,0.75);text-decoration:none;
+  /* Secondary links give way on phones, as in the shared bar. */
+  @media (max-width:720px){
+    .wel-nav .wide{display:none}
   }
-  .wel-nav a:hover{color:var(--gold);}
-  /* Lives inside .wel-hero on purpose. As a sibling above it, position:absolute
-     resolved against the page rather than the hero, and the mobile static
-     fallback dropped it onto the light background where its light grey text
-     was invisible. */
-  @media(max-width:560px){
-    .wel-nav{position:static;justify-content:center;padding:0 0 22px;}
+  @media (max-width:560px){
+    .camps th:nth-child(2),.camps td:nth-child(2),
+    .camps th:nth-child(5),.camps td:nth-child(5){display:none}
+    .camps td,.camps th{padding:12px 12px}
+    .camps .m-only{display:inline}
+    .facts b{font-size:24px}
+    .letter p{font-size:19px}
   }
-  .wel-hero{
-    position:relative;
-    background:
-      repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 2px, transparent 2px 46px),
-      linear-gradient(180deg, var(--turf) 0%, var(--turf-2) 100%);
-    color:var(--paper);
-    padding:44px 20px 48px;
-  }
-  .wel-inner{max-width:900px;margin:0 auto;text-align:center;}
-  .wel-sub{
-    font-family:var(--mono);font-size:12px;letter-spacing:1.6px;text-transform:uppercase;
-    color:var(--gold);margin-top:12px;
-  }
-  .wel-cta{display:flex;gap:10px;justify-content:center;margin-top:26px;flex-wrap:wrap;}
-  .btn.ghost.light{border-color:rgba(239,242,236,0.35);color:var(--paper);}
-  .btn.ghost.light:hover{background:rgba(239,242,236,0.1);}
-  .wel-note{
-    font-family:var(--mono);font-size:10.5px;letter-spacing:1px;text-transform:uppercase;
-    color:rgba(239,242,236,0.55);margin-top:16px;
-  }
-  /* Same court-line motif as the hero, dialled way down, plus a soft wash.
-     The light section was flat #F0F0EE, fine, but featureless on a sports
-     site with no photography. This adds surface without adding imagery. */
-  #welcomeScreen{
-    background:
-      repeating-linear-gradient(90deg, rgba(22,21,26,0.018) 0 2px, transparent 2px 46px),
-      linear-gradient(180deg, var(--chalk) 0%, #E8E8E4 100%);
-  }
-  .wel-body{max-width:900px;margin:0 auto;padding:34px 20px 70px;position:relative;}
-  .wel-stats{
-    display:grid;grid-template-columns:repeat(3,1fr);
-    border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--paper);
-  }
-  .wel-stat{padding:20px 12px;text-align:center;border-right:1px solid var(--line);}
-  .wel-stat:last-child{border-right:none;}
-  .wel-stat-num{
-    font-family:var(--mono);font-weight:700;font-size:clamp(26px,5vw,36px);
-    color:var(--turf);line-height:1;font-variant-numeric:tabular-nums;
-  }
-  .wel-stat-lbl{
-    font-family:var(--mono);font-size:10px;letter-spacing:0.8px;text-transform:uppercase;
-    color:var(--sub);margin-top:8px;line-height:1.5;
-  }
-  .wel-vs{
-    margin-top:30px;display:grid;grid-template-columns:1fr 1fr;gap:14px;
-  }
-  .wel-vs-col{
-    background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:18px 20px;
-  }
-  .wel-vs-col.mine{border-color:var(--gold);border-width:2px;}
-  .wel-vs-col h3{
-    margin:0 0 10px;font-size:13px;font-family:var(--mono);letter-spacing:0.8px;
-    text-transform:uppercase;color:var(--sub);
-  }
-  .wel-vs-col.mine h3{color:var(--gold-dim);}
-  .wel-vs-col ul{margin:0;padding-left:18px;}
-  .wel-vs-col li{font-size:13.5px;line-height:1.55;color:var(--sub);margin-bottom:7px;}
-  .wel-vs-col li:last-child{margin-bottom:0;}
-  .wel-vs-note{font-size:13px;color:var(--sub);margin:14px 0 0;line-height:1.6;}
-  @media(max-width:560px){ .wel-vs{grid-template-columns:1fr;} }
-  .wel-honest{
-    margin-top:30px;border:1px solid var(--line);border-left:4px solid var(--turf);
-    border-radius:4px;background:#fff;padding:16px 18px;
-  }
-  .wel-honest b{font-size:14.5px;}
-  .wel-honest p{font-size:13.5px;line-height:1.6;color:var(--sub);margin:8px 0 0;}
-  @media(max-width:560px){
-    .wel-stats{grid-template-columns:1fr;}
-    .wel-stat{border-right:none;border-bottom:1px solid var(--line);}
-    .wel-stat:last-child{border-bottom:none;}
-  }
-
-  /* PLAN BANNER + PRICING */
-  .plan-banner{
-    margin-top:14px;padding:11px 14px;border-radius:4px;font-size:13.5px;line-height:1.5;
-    display:flex;align-items:center;flex-wrap:wrap;gap:6px;
-  }
-  .plan-banner.trial{background:rgba(232,178,59,0.14);border-left:4px solid var(--gold);}
-  .plan-banner.ended{background:rgba(214,69,69,0.09);border-left:4px solid var(--red);}
-  .plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:start;}
-  .plan-card{
-    border:1px solid var(--line);border-radius:8px;background:var(--paper);
-    padding:18px 18px 20px;position:relative;
-  }
-  .plan-card.featured{border:2px solid var(--gold);}
-  .plan-flag{
-    position:absolute;top:-10px;left:18px;background:var(--gold);color:var(--ink);
-    font-family:var(--mono);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;
-    padding:3px 8px;border-radius:3px;font-weight:700;
-  }
-  .plan-name{font-family:var(--display);text-transform:uppercase;font-size:18px;letter-spacing:0.4px;}
-  .plan-price{
-    font-family:var(--mono);font-weight:700;font-size:28px;color:var(--turf);
-    margin:6px 0 2px;font-variant-numeric:tabular-nums;
-  }
-  .plan-price span{font-size:11px;font-weight:400;color:var(--sub);letter-spacing:0.5px;text-transform:uppercase;}
-  .plan-blurb{font-size:12.5px;color:var(--sub);line-height:1.5;margin:8px 0 12px;}
-  .plan-feats{list-style:none;padding:0;margin:0 0 16px;}
-  .plan-feats li{
-    font-size:12.5px;color:var(--ink);padding:5px 0 5px 18px;position:relative;line-height:1.45;
-  }
-  .plan-feats li::before{
-    content:'▸';position:absolute;left:2px;color:var(--gold);font-size:11px;top:6px;
-  }
-  .plan-current{
-    font-family:var(--mono);font-size:10.5px;letter-spacing:0.8px;text-transform:uppercase;
-    text-align:center;padding:9px;background:rgba(23,24,26,0.05);border-radius:3px;color:var(--sub);
-  }
-  .camp-locked{
-    margin-top:14px;padding:16px 18px;border:1px dashed var(--line);
-    border-left:4px solid var(--gold);border-radius:6px;background:rgba(232,178,59,0.06);
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-  }
-  .camp-locked b{font-size:14.5px;}
-
-  /* FOLLOW-UP TRACKING */
-  .followup-banner{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    padding:14px 16px;margin-bottom:14px;border-radius:6px;
-    background:rgba(232,178,59,0.13);border-left:4px solid var(--gold);
-  }
-  .followup-banner b{font-size:14.5px;}
-  .due-pill{
-    font-family:var(--mono);font-size:9.5px;letter-spacing:0.6px;text-transform:uppercase;
-    background:var(--gold);color:var(--ink);padding:2px 7px;border-radius:20px;
-    vertical-align:middle;font-weight:700;
-  }
-  .roster-table tr.row-due td{background:rgba(232,178,59,0.07);}
-  .hist-row{
-    display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);
-  }
-  .hist-row:last-of-type{border-bottom:none;}
-  .hist-date{
-    font-family:var(--mono);font-size:11px;color:var(--sub);
-    white-space:nowrap;min-width:92px;padding-top:2px;
-  }
-  .row-actions{display:flex;gap:6px;}
-  .icon-btn{
-    background:none;border:1px solid var(--line);border-radius:3px;
-    width:28px;height:28px;cursor:pointer;color:var(--sub);
-    display:flex;align-items:center;justify-content:center;font-size:13px;
-  }
-  .icon-btn:hover{border-color:var(--ink);color:var(--ink);}
-
-  /* FILM GRID */
-  .film-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;}
-  .film-card{
-    border:1px solid var(--line);
-    border-radius:6px;
-    background:var(--paper);
-    overflow:hidden;
-  }
-  .film-thumb{
-    height:110px;
-    background:linear-gradient(135deg, var(--turf), var(--turf-2));
-    display:flex;align-items:center;justify-content:center;
-    color:var(--gold);
-    font-family:var(--display);
-    font-size:38px;
-    position:relative;
-  }
-  .film-thumb::after{
-    content:'';
-    position:absolute;inset:0;
-    background:repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0 8px, transparent 8px 16px);
-  }
-  .film-embed{position:relative;padding-top:56.25%;height:0;overflow:hidden;background:#000;}
-  .film-embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
-  .film-embed video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;}
-  .film-body{padding:12px 14px 14px;}
-  .film-title{font-weight:700;font-size:14px;margin-bottom:2px;}
-  .film-meta{font-family:var(--mono);font-size:10.5px;color:var(--sub);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;}
-  .film-desc{font-size:12.5px;color:var(--sub);margin-bottom:10px;line-height:1.4;}
-  .film-link{
-    font-size:12.5px;font-weight:700;color:var(--turf);
-    text-decoration:none;display:inline-flex;align-items:center;gap:4px;
-  }
-  .film-link:hover{color:var(--gold-dim);}
-  .film-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;}
-
-  /* TEMPLATES */
-  .tmpl-list{display:flex;flex-direction:column;gap:10px;}
-  .tmpl-card{border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:14px 16px;}
-  .tmpl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;}
-  .tmpl-name{font-weight:700;font-size:14.5px;}
-  .tmpl-subject{font-size:12.5px;color:var(--sub);margin-bottom:6px;font-style:italic;}
-  .tmpl-body{font-size:13px;color:var(--ink);white-space:pre-wrap;line-height:1.5;max-height:0;overflow:hidden;transition:max-height 0.2s ease;}
-  .tmpl-card.open .tmpl-body{max-height:600px;margin-top:8px;}
-
-  /* MODAL */
-  .modal-overlay{
-    position:fixed;inset:0;background:rgba(19,45,36,0.55);
-    display:none;align-items:flex-start;justify-content:center;
-    padding:40px 16px;overflow-y:auto;z-index:50;
-  }
-  .modal-overlay.show{display:flex;}
-  .modal{
-    background:var(--paper);border-radius:8px;
-    width:100%;max-width:520px;
-    padding:22px 22px 20px;
-    box-shadow:0 20px 60px rgba(0,0,0,0.25);
-  }
-  .modal h3{font-family:var(--display);text-transform:uppercase;font-size:19px;margin:0 0 14px;letter-spacing:0.3px;}
-  .field{margin-bottom:12px;}
-  .field label{
-    display:block;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;
-    letter-spacing:0.6px;color:var(--sub);margin-bottom:5px;
-  }
-  .field input, .field select, .field textarea{
-    width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:4px;
-    font-family:var(--body);font-size:13.5px;background:#fff;color:var(--ink);
-  }
-  .field textarea{resize:vertical;min-height:70px;font-family:var(--body);}
-  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
-
-  .hint{font-size:12px;color:var(--sub);line-height:1.5;margin-top:2px;}
-  .site-footer{
-    padding:24px 20px;text-align:center;font-size:12px;color:var(--sub);
-    display:flex;justify-content:center;gap:8px;flex-wrap:wrap;
-  }
-  .site-footer a{color:var(--sub);text-decoration:underline;}
-  .site-footer a:hover{color:var(--ink);}
-  .banner{
-    background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);
-    padding:12px 14px;border-radius:4px;font-size:13px;color:var(--sub);margin-bottom:18px;line-height:1.5;
-  }
-  .banner b{color:var(--ink);}
-  select.status-select{
-    font-family:var(--mono);font-size:11px;text-transform:uppercase;
-    border:1px solid var(--line);border-radius:20px;padding:4px 8px;background:#fff;color:var(--ink);
-  }
-  .merge-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
-  .merge-tag{
-    font-family:var(--mono);font-size:10px;background:rgba(23,24,26,0.06);
-    padding:3px 7px;border-radius:3px;color:var(--sub);cursor:pointer;
-  }
-  .merge-tag:hover{background:var(--turf);color:var(--gold);}
-  @media(max-width:640px){
-    .scoreboard{grid-template-columns:repeat(2,1fr);}
-    .stat:nth-child(2){border-right:none;}
-    .field-row{grid-template-columns:1fr;}
-    .roster-table thead{display:none;}
-    .roster-table, .roster-table tbody, .roster-table tr, .roster-table td{display:block;width:100%;}
-    .roster-table tr{border-bottom:1px solid var(--line);padding:10px 0;}
-    .roster-table td{border-bottom:none;padding:4px 10px;}
-  }
-
-  /* PUBLIC PROFILE CARD (settings tab) */
-  .public-profile-card{
-    margin-top:26px;
-    border:1px solid var(--line);
-    border-top:3px solid var(--gold);
-    border-radius:6px;
-    padding:16px 18px 18px;
-    background:var(--paper);
-  }
-  .pp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;}
-  .pp-status{
-    font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:0.5px;
-    padding:4px 9px;border-radius:20px;background:rgba(91,101,93,0.12);color:var(--sub);
-  }
-  .pp-status.live{background:rgba(63,122,78,0.15);color:var(--green);}
-
-  /* COACH-FACING PUBLIC VIEW */
-  .coach-view{max-width:820px;margin:0 auto;padding:0 20px 60px;font-family:var(--body);color:var(--ink);}
-  .cv-hero{
-    background:linear-gradient(180deg, var(--turf) 0%, var(--turf-2) 100%);
-    color:var(--paper);margin:0 -20px 24px;padding:36px 20px 28px;
-  }
-  .cv-name{font-family:var(--display);text-transform:uppercase;font-size:clamp(30px,6vw,46px);line-height:0.95;}
-  .cv-meta{font-family:var(--mono);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--gold);margin-top:8px;}
-  .cv-bio{margin-top:16px;font-size:15px;line-height:1.6;color:rgba(239,242,236,0.9);max-width:60ch;}
-  .cv-stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;}
-  .cv-stat{
-    border:1px solid rgba(239,242,236,0.22);border-radius:4px;
-    padding:8px 14px;min-width:88px;
-  }
-  .cv-stat-k{
-    font-family:var(--mono);font-size:9.5px;letter-spacing:1px;text-transform:uppercase;
-    color:rgba(239,242,236,0.6);
-  }
-  .cv-stat-v{font-family:var(--mono);font-weight:700;font-size:16px;color:var(--gold);margin-top:3px;}
-  .cv-contact{margin-top:20px;}
-  .cv-section-title{font-family:var(--display);text-transform:uppercase;font-size:19px;letter-spacing:0.3px;margin:0 0 14px;}
-  .cv-notfound{max-width:480px;margin:80px auto;text-align:center;padding:0 20px;}
-  .cv-footer{margin-top:40px;font-size:12px;color:var(--sub);text-align:center;}
-
-  /* COLLEGE FINDER */
-  .conf-badge{
-    font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:0.5px;
-    background:rgba(23,24,26,0.06);color:var(--sub);padding:3px 8px;border-radius:3px;display:inline-block;
-  }
-  .college-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 10px;border-bottom:1px solid var(--line);}
-  .college-row:hover{background:rgba(23,24,26,0.03);}
-  .college-name{font-weight:700;font-size:14px;}
-  .college-count{font-family:var(--mono);font-size:11px;color:var(--sub);margin-bottom:10px;}
-  .wel-gift{display:block;width:max-content;max-width:100%;margin:12px auto 0;font-size:13.5px;font-weight:600;color:var(--gold);text-decoration:none;}
-  .wel-gift:hover{text-decoration:underline;}
 </style>
 </head>
 <body>
-<!-- WELCOME / INTRO SCREEN -->
-<div id="welcomeScreen" style="display:none;">
-  <div class="wel-hero">
-    <nav class="wel-nav">
-      <a href="/quiz">60-second quiz</a>
-      <a href="/resources">Resources</a>
-      <a href="/pricing">Pricing</a>
-      <a href="/signin">Sign in</a>
-    </nav>
-    <div class="wel-inner">
-      <img class="wel-logo" src="/recruitgrid-mark.png" alt="RecruitGrid" width="480" height="442">
-      <h1 class="wel-headline">D1 gets the attention.<br>Most college athletes play <span>somewhere else</span>.</h1>
-      <p class="wel-subhead">
-        Find verified college camps, reach coaches and track every follow-up.
-        <b>One place to run your recruiting</b>, from freshman year to signing day.
-      </p>
 
-      <div class="wel-cta">
-        <button class="btn gold" onclick="startOnboarding()">Start free</button>
-      </div>
-      <div class="wel-note">Free to start · No credit card · Magic link sign-in</div>
-      {{GIFT_LINE}}
-      <a href="/signin" class="btn ghost light" style="display:inline-flex;padding:8px 18px;font-size:12px;margin-top:14px;text-decoration:none;">Already started? Sign in</a>
+<div class="bar"><div class="wrap">
+  <a class="brand" href="/">
+    <img src="/recruitgrid-mark.png" alt="" width="28" height="26">
+    <span>Recruit<span>Grid</span></span>
+  </a>
+  <nav class="wel-nav">
+    <a href="/resources">Resources</a>
+    <a href="/camps">Camps</a>
+    <a class="wide" href="/questionnaires">Questionnaires</a>
+    <a class="wide" href="/quiz">Quiz</a>
+    <a class="wide" href="/pricing">Pricing</a>
+    <a href="/signin">Sign in</a>
+    <a class="go" href="/signin?intent=new">Start free →</a>
+  </nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="h-copy">
+    <h1>College recruiting, organized for your family</h1>
+    <p class="lede">RecruitGrid keeps your athlete’s schools, coach emails, camps and questionnaires in one place, and can send a parent a short update every Sunday.</p>
+    <p class="notsvc">Emails to coaches are in your athlete’s own words, and replies go to their own inbox. It isn’t a recruiting service that contacts coaches for you.</p>
+    <div class="ctas">
+      <a class="btn" href="/signin?intent=new">Start on the Free plan</a>
+      <a class="btn line" href="/camps">Browse camps first</a>
     </div>
   </div>
-
-  <div class="wel-body">
-    <div class="wel-stats">
-      <div class="wel-stat"><div class="wel-stat-num">{{CAMP_COUNT}}</div><div class="wel-stat-lbl">Verified camps<br>{{CAMP_SPORTS}} sports, boys &amp; girls</div></div>
-      <div class="wel-stat"><div class="wel-stat-num">1,577+</div><div class="wel-stat-lbl">College programs<br>every division</div></div>
-      <div class="wel-stat"><div class="wel-stat-num">{{QUESTIONNAIRE_COUNT}}</div><div class="wel-stat-lbl">Recruiting questionnaires<br>direct coach forms</div></div>
+  <div class="h-more">
+    <p class="fine">You don’t need a credit card. You can delete your account and everything in it whenever you like.</p>
+    {{GIFT_LINE}}
+    <div class="facts">
+      <div><b>{{CAMP_COUNT}}</b>camps checked by hand</div>
+      <div><b>1,577</b>college programs</div>
+      <div><b>{{QUESTIONNAIRE_COUNT}}</b>recruiting questionnaires</div>
     </div>
-
-    <!-- No competitor is named on purpose. Describing the two models honestly
-         is defensible and doesn't require us to keep someone else's pricing
-         and feature set accurate. Every claim in the right-hand column is
-         something this product actually does. -->
-    <h2 style="margin:34px 0 6px;">Two ways to do this</h2>
-    <p class="wel-vs-note" style="margin-bottom:14px;">Most recruiting services are databases. You pay to be listed, and hope a coach browses to you. That's a different bet than the one this makes.</p>
-    <div class="wel-vs">
-      <div class="wel-vs-col">
-        <h3>A database</h3>
-        <ul>
-          <li>Your profile sits alongside hundreds of thousands of others</li>
-          <li>The service does the outreach, and coaches can tell when it wasn't the athlete</li>
-          <li>You're paying for exposure you don't control</li>
-          <li>Cancel and your profile goes with it</li>
-        </ul>
-      </div>
-      <div class="wel-vs-col mine">
-        <h3>RecruitGrid</h3>
-        <ul>
-          <li>You pick the programs, from every division, not just the ones with budget</li>
-          <li>Emails send from your own account, in your words</li>
-          <li>Every camp checked by hand against the school's own page</li>
-          <li>The free tier doesn't expire, and you can delete your account and everything in it at any time</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="wel-honest">
-      <b>Recruiting doesn't happen by accident.</b>
-      <p>This platform helps you take control of your recruiting journey. It's not a scouting service, and we don't email coaches or promise scholarships. We simply give you the tools to stay organized, manage your outreach, track your progress, and share your recruiting profile when you're ready.</p>
-      <p>Everything you build stays private until you decide to publish your profile. Once it's published, anyone with the link can view it, making it easy to share with college coaches.</p>
-      <p style="margin-bottom:0;">Recruiting is about being proactive and consistent. This platform gives you the tools to do exactly that.</p>
-    </div>
-
-    <h2 style="margin:34px 0 14px;">What you get</h2>
-    <!-- Was six identical boxes in a 3x2 grid. That symmetry is a template
-         tell, and boxes don't help when every item is the same shape of
-         thing. A plain list reads like someone describing their own product.
-         Copy deliberately less parallel here, shorter sentences, some
-         fragments, no tidy rule-of-three lists. -->
-    <dl class="wel-list">
-      <div>
-        <dt>Camp Finder</dt>
-        <dd>Every camp checked by hand. Dates, cost, who's eligible, and a link that goes to the school. Search it, or bring your own spreadsheet.</dd>
-      </div>
-      <div>
-        <dt>Find the Coach</dt>
-        <dd>Pick a school and go straight to its coaching staff and their emails. More than 1,200 colleges, NCAA through junior college.</dd>
-      </div>
-      <div>
-        <dt>Coach Roster</dt>
-        <dd>Who you've contacted and where it stands. You'll get an email when a coach opens your profile, and a reminder on the day you said you'd follow up.</dd>
-      </div>
-      <div>
-        <dt>Email Templates</dt>
-        <dd>Thirteen of them: intros, camp follow-ups, game invites, film updates. Write to several coaches one at a time, each with a line that's yours. It opens in your own mail app so it sends from you.</dd>
-      </div>
-      <div>
-        <dt>Film Locker</dt>
-        <dd>Your highlight links in one place. YouTube and Vimeo play right there. Share the whole locker, or just one clip.</dd>
-      </div>
-      <div>
-        <dt>College Finder</dt>
-        <dd>1,577 programs across every division: D1, D2, D3, NAIA and JUCO. Filter by state or conference.</dd>
-      </div>
-      <div>
-        <dt>Shareable Profile</dt>
-        <dd>One page with your stats, grades and film behind a single link. Set it up in about three minutes. Private until you publish it.</dd>
-      </div>
-      <div>
-        <dt>What to Do Next</dt>
-        <dd>A short list each day, a checklist for every month of high school, and an optional Sunday update for a parent.</dd>
-      </div>
-    </dl>
-
-
-    <!-- Angela's own words, confirmed with her — not invented copy. A real
-         person behind a small product is the thing a template can't fake, and
-         it's the one claim a competitor can't make. Don't embellish this. -->
-    <div class="wel-founder">
-      <b>Why this exists</b>
-      <p>I built RecruitGrid while helping my own son through recruiting. We were tracking camps in a notes app, losing coach emails in a personal inbox, and guessing at what to send. No tool did the boring parts, so I made one.</p>
-      <div class="wel-founder-by">Angela, founder · <a href="/about">Read more</a></div>
-    </div>
-
-    <!-- Links into the public directories. Not decoration: the homepage holds
-         most of the site's authority, and without these the ~394 directory
-         pages are reachable only via sitemap.xml, which passes none of it. -->
-    <div class="wel-dirs">
-      <b>Browse free, no account needed</b>
-      <p>
-        <a href="/camps">College camps by sport and state</a>: 
-        verified dates, cost and eligibility, updated as new camps are confirmed.
-      </p>
-      <p>
-        <a href="/questionnaires">Recruiting questionnaires by sport and state</a>: 
-        direct links to college prospect forms, the step most programs use to start a file on an athlete.
-      </p>
-      <p>
-        <a href="/resources">Recruiting resources</a>: 
-        how to email a coach, when coaches can contact you, what the college levels mean, and more.
-      </p>
-    </div>
-
-    <footer class="wel-foot">
-      <a href="/resources">Resources</a>
-      <span aria-hidden="true">·</span>
-      <!-- The free community. This footer is a SEPARATE copy from the one in
-           app/layout.js: the landing page is this static file, served by
-           app/route.js, so a change to the React footer does not reach it.
-           Adding a link to one and not the other is how they drift, and the
-           homepage is the page that matters most. -->
-      <a href="https://www.skool.com/recruitgrid-families-7705/about" target="_blank" rel="noopener noreferrer">Community</a>
-      <span aria-hidden="true">·</span>
-      <a href="/about">About</a>
-      <span aria-hidden="true">·</span>
-      <a href="/privacy">Privacy Policy</a>
-      <span aria-hidden="true">·</span>
-      <a href="/terms">Terms of Service</a>
-      <span aria-hidden="true">·</span>
-      <a href="mailto:info@recruitgrid.app">info@recruitgrid.app</a>
-    </footer>
   </div>
-</div>
+  <div class="h-card">
+    <!-- Mirrors lib/emails/parent-weekly.js: same title, the same three
+         numbers, the opens list and the "one thing to ask" box. Keep it in
+         step if that email changes. -->
+    <div class="frame" aria-label="Example of the Sunday update email">
+      <div class="frame-top"><span><b>RecruitGrid</b> · Sunday update</span><span>Example</span></div>
+      <div class="mail">
+        <h3>Maya’s recruiting week</h3>
+        <div class="ms">Junior year · Softball</div>
+        <div class="stats">
+          <div class="stat"><b>4</b><span>coaches contacted</span></div>
+          <div class="stat g"><b>2</b><span>profile opens</span></div>
+          <div class="stat"><b>3</b><span>questionnaires</span></div>
+        </div>
+        <div class="ml">Coaches who opened Maya’s profile</div>
+        <div class="mrow">Head Coach · Colorado Mesa University<span>Thursday</span></div>
+        <div class="mrow">Head Coach · Whitworth University<span>Saturday</span></div>
+        <div class="ask"><b>One thing to ask Maya this week</b>Colorado Mesa looked at your profile. Want to send them your tournament schedule?</div>
+      </div>
+    </div>
+    <p class="caption">This is the Sunday update a parent gets once their athlete adds them. It comes with every plan and is written from what the athlete did in RecruitGrid that week.</p>
+  </div>
+</div></header>
+
+<section><div class="wrap">
+  <h2>Upcoming college camps, checked against each school’s own page</h2>
+  <p class="intro">We look up every camp on the college’s athletics site before it goes in, and we show you the day we last checked it. You can browse all of them without making an account.</p>
+  <div class="camps-scroll">
+    <table class="camps">
+      <thead><tr><th>School</th><th>Sport</th><th>Date</th><th>Where</th><th>Cost</th><th>Last checked</th></tr></thead>
+      <tbody>
+{{CAMP_ROWS}}
+      </tbody>
+    </table>
+  </div>
+  <p class="more"><a href="/camps">See every camp by sport and state →</a></p>
+</div></section>
+
+<section><div class="wrap split">
+  <div>
+    <h2>What your athlete works from</h2>
+    <p class="intro">One list of schools, at every level. For each one you can see who the coach is, when your athlete last wrote and whether the coach has opened their profile.</p>
+    <ul class="steps">
+      <li><b>Add a school</b> and the coaching staff’s names and emails come up from the school’s staff page.</li>
+      <li><b>Write from a template</b> and send it from RecruitGrid under your athlete’s name. Replies go straight to their own inbox.</li>
+      <li><b>Get an email</b> when a coach opens the profile link your athlete sent.</li>
+    </ul>
+  </div>
+  <div class="frame" aria-label="Example of the Coach Roster">
+    <div class="frame-top"><span><b>Coach Roster</b> · Maya Torres</span><span>4 schools</span></div>
+    <table class="roster">
+      <thead><tr><th>School</th><th>Level</th><th>Last emailed</th><th>Profile</th></tr></thead>
+      <tbody>
+        <tr><td>Grand Canyon University</td><td><span class="tag">D1</span></td><td>Dec 2</td><td class="muted">Not yet</td></tr>
+        <tr><td>Colorado Mesa University</td><td><span class="tag">D2</span></td><td>Dec 8</td><td class="open">Opened Thu</td></tr>
+        <tr><td>Whitworth University</td><td><span class="tag">D3</span></td><td>Dec 8</td><td class="open">Opened Sat</td></tr>
+        <tr><td>Ottawa University</td><td><span class="tag">NAIA</span></td><td class="muted">Not yet</td><td class="muted">Not sent</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>How this is different from a recruiting service</h2>
+  <p class="intro">Most recruiting services put your athlete’s profile in a big database and hope coaches come looking. RecruitGrid works the other way around: your athlete picks the schools and reaches out to them directly.</p>
+  <div class="compare">
+    <div>
+      <h3>A typical recruiting database</h3>
+      <ul>
+        <li>Your profile sits among a very large number of others</li>
+        <li>The service often does the outreach, and coaches can tell</li>
+        <li>You pay for exposure you can’t see or control</li>
+        <li>If you cancel, the profile usually goes with it</li>
+      </ul>
+    </div>
+    <div>
+      <h3>RecruitGrid</h3>
+      <ul>
+        <li>Your athlete chooses the schools, from every division</li>
+        <li>Every email is in your athlete’s own words</li>
+        <li>Each camp is checked against the school’s own page</li>
+        <li>The Free plan doesn’t expire, and the profile stays hidden from Google</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>What’s included</h2>
+  <div class="inc">
+    <div><b>Camps</b><span>Dates, cost and who can attend, with a link to register on the school’s site.</span></div>
+    <div><b>Coach Roster</b><span>Every school your athlete is talking to, and where each one stands.</span></div>
+    <div><b>Coach emails</b><span>Templates for introductions, camp follow-ups and film updates, sent from RecruitGrid or your own email.</span></div>
+    <div><b>Questionnaires</b><span>Direct links to each college’s recruiting form, by sport and school.</span></div>
+    <div><b>Profile and film</b><span>One private page with stats, grades and highlight links to send to coaches.</span></div>
+    <div><b>Sunday update</b><span>A weekly email for a parent, plus a short checklist for each month of high school.</span></div>
+  </div>
+  <p class="more"><a href="/pricing">Compare the plans →</a></p>
+</div></section>
+
+<section><div class="wrap">
+  <div class="letter">
+    <h2>Why I built this</h2>
+    <p>I built RecruitGrid while helping my own son through recruiting. We were keeping camps in a notes app, losing coach emails in a personal inbox and guessing at what to send next.</p>
+    <p>Nothing I tried handled the everyday parts, so I made the tool I wanted. If something on the site is wrong or confusing, email me and I’ll fix it.</p>
+    <div class="sig">Angela<span>Founder, RecruitGrid · <a href="mailto:info@recruitgrid.app">info@recruitgrid.app</a> · <a href="/about">More about RecruitGrid</a></span></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Browse without an account</h2>
+  <ul class="dirs">
+    <li><a href="/camps">College camps by sport and state</a>: verified dates, cost and eligibility, updated as new camps are confirmed.</li>
+    <li><a href="/questionnaires">Recruiting questionnaires by sport and state</a>: direct links to college prospect forms, the step most programs use to start a file on an athlete.</li>
+    <li><a href="/resources">Recruiting resources</a>: how to email a coach, when coaches can contact you, what the college levels mean and more.</li>
+  </ul>
+</div></section>
+
+<div class="close"><div class="wrap">
+  <h2>Start with one school tonight</h2>
+  <p class="intro">Set up your athlete’s profile, add a school and send the first email. It all works on the Free plan.</p>
+  <div class="ctas">
+    <a class="btn" href="/signin?intent=new">Start on the Free plan</a>
+    <a class="btn line" href="/pricing">See pricing</a>
+  </div>
+</div></div>
+
+<!-- This footer is a SEPARATE copy from the one in app/layout.js: this page
+     is served raw by app/route.js, so a change to the React footer does not
+     reach it. Add a link to both or they drift. -->
+<footer class="foot"><div class="wrap">
+  <a href="/resources">Resources</a>
+  <a href="https://www.skool.com/recruitgrid-families-7705/about" target="_blank" rel="noopener noreferrer">Community</a>
+  <a href="/about">About</a>
+  <a href="/privacy">Privacy Policy</a>
+  <a href="/terms">Terms of Service</a>
+  <a href="mailto:info@recruitgrid.app">info@recruitgrid.app</a>
+</div></footer>
 
 <script>
-// Landing page only.
+// Landing page only. The real app lives at /app.
 //
-// This file used to carry a second, complete copy of the app — roster, film,
-// templates, college finder, camps, plans — that ran off localStorage. That
-// mode was retired when signup moved to real accounts, which left ~300KB of
-// unreachable markup, JS and reference data (1,346 colleges, 64 camps) still
-// shipping to every visitor. The real app lives at /app; this page is now
-// just the pitch, the pricing, and a way in.
-
-
-// Everyone goes straight to real sign-up — there is no local-only mode to
-// fall back to any more.
-function startOnboarding(){
-  window.location.href = '/signin?intent=new';
-}
-
-const fcpSupabase = window.supabase ? window.supabase.createClient(
-  'https://hgjqdghtktinfegqrnrp.supabase.co',
-  'sb_publishable_vBGyfpii1C_rrkjqI_jecA_FjhgXfY-'
-) : null;
-
 // The cookie session lives on the Next.js side, so ask the server rather than
-// checking this page's own (separate) client storage. Signed-in visitors get
-// a way back into the app instead of being told to sign in again.
+// checking this page's own storage. Signed-in visitors get a way back into
+// the app instead of being told to sign in again.
 (async function initAuthLink(){
-  if(!fcpSupabase) return;
   try{
     const res = await fetch('/api/session', { cache: 'no-store' });
     const session = await res.json();
     if(!session.signedIn) return;
     const nav = document.querySelector('.wel-nav');
-    if(!nav) return;
-    nav.innerHTML = '<a href="/pricing">Pricing</a><a href="/app">Go to my app</a>';
+    if(nav) nav.innerHTML = '<a href="/resources">Resources</a><a href="/camps">Camps</a><a class="wide" href="/pricing">Pricing</a><a class="go" href="/app">My dashboard →</a>';
+    document.querySelectorAll('a[href="/signin?intent=new"].btn').forEach(function(a){
+      a.href = '/app';
+      a.textContent = 'Go to my dashboard';
+    });
   }catch(e){
-    // Not signed in, or a network hiccup — leave the nav as-is.
+    // Not signed in, or a network hiccup. Leave the page as it is.
   }
 })();
-
-document.getElementById('welcomeScreen').style.display = 'block';
 </script>
 <!-- Vercel Web Analytics. This page is served raw by app/route.js and never
      renders the React layout, so the <Analytics /> component there does not

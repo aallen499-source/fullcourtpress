@@ -9,7 +9,8 @@ import { createClient } from "@supabase/supabase-js";
 // can't go stale again.
 //
 // Revalidated hourly rather than per-request: these are marketing figures, not
-// live inventory, and the homepage shouldn't wait on a query.
+// live inventory, and the homepage shouldn't wait on a query. The camp table
+// (campRows below) rides the same hourly refresh.
 export const revalidate = 3600;
 
 // Used only if the database query fails. Rounded down from the live counts on
@@ -23,19 +24,100 @@ const FALLBACK = { camps: "400", questionnaires: "3,900", campSports: "10" };
 function giftLine(now = Date.now()) {
   const md = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }).slice(5);
   if (md < "11-15") return "";
-  return '<a class="wel-gift" href="/gift">🎁 Give a Season Pass for the holidays →</a>';
+  return '<a class="wel-gift" href="/gift">Give a Season Pass for the holidays →</a>';
 }
 
 // Every count on the page goes through here so they all read "3,998", not "3998".
 const fmt = (n) => Number(n).toLocaleString("en-US");
 
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// "Upcoming college camps" table (Dec 2026 redesign). Real rows from the
+// camps table: college-run camps only (showcases are run by event companies,
+// so "checked against the school's own page" wouldn't be true of them), the
+// soonest first, one per sport before any sport repeats so the table doesn't
+// read as five dates of the same clinic. Each school links to its sport and
+// state page. "Last checked" is verified_at, the date the row was last
+// confirmed on the school's site.
+const CAMP_ROWS_MAX = 5;
+
+const shortDate = (d, opts) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
+
+function money(cost) {
+  const n = Number(cost);
+  if (!cost || !Number.isFinite(n) || n <= 0) return "On the school’s page";
+  return Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;
+}
+
+function level(division) {
+  return String(division || "").replace(/\s*host$/i, "").replace(/^NCAA\s+/i, "").trim();
+}
+
+async function campRows(supabase) {
+  const { isShowcase } = await import("@/lib/showcases");
+  const { sportKey, sportLabel, teamLabel, genderOf, slugify, STATE_NAMES } = await import("@/lib/camp-directory");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const { data, error } = await supabase
+    .from("camps")
+    .select("school, camp_name, division, cost, city, state, date, type, sport, verified_at, attending_programs")
+    .gte("date", today)
+    .order("date")
+    .limit(80);
+  if (error) throw error;
+  const pool = (data || []).filter((c) => !isShowcase(c) && STATE_NAMES[c.state] && c.verified_at);
+  const picked = [];
+  const sports = new Set();
+  for (const c of pool) {
+    if (picked.length >= CAMP_ROWS_MAX) break;
+    if (sports.has(sportKey(c.sport))) continue;
+    sports.add(sportKey(c.sport));
+    picked.push(c);
+  }
+  for (const c of pool) {
+    if (picked.length >= CAMP_ROWS_MAX) break;
+    if (!picked.some((p) => p.school === c.school && p.sport === c.sport)) picked.push(c);
+  }
+  picked.sort((a, b) => a.date.localeCompare(b.date));
+  return picked
+    .map((c) => {
+      const sport = sportKey(c.sport);
+      const team = teamLabel(genderOf(c.sport));
+      const href = `/camps/${sport}/${slugify(STATE_NAMES[c.state])}`;
+      const lvl = level(c.division);
+      return `        <tr><td class="s"><a href="${esc(href)}">${esc(c.school)}</a><span class="dv">${esc(lvl)}<span class="m-only">${lvl ? " · " : ""}${esc(sportLabel(sport))}</span></span></td>` +
+        `<td>${esc(sportLabel(sport))}${team && team !== "Co-ed" ? `<span class="dv">${esc(team)}</span>` : ""}</td>` +
+        `<td class="nw">${esc(shortDate(c.date, { weekday: "short", month: "short", day: "numeric" }))}</td>` +
+        `<td>${esc([c.city, c.state].filter(Boolean).join(", "))}</td>` +
+        `<td>${esc(money(c.cost))}</td>` +
+        `<td class="ck">✓ ${esc(shortDate(String(c.verified_at).slice(0, 10), { month: "short", day: "numeric" }))}</td></tr>`;
+    })
+    .join("\n");
+}
+
+// If the camp query fails, the table still makes sense: one row pointing at
+// the directory instead of an empty table.
+const CAMP_ROWS_FALLBACK =
+  '        <tr><td class="s" colspan="6"><a href="/camps">See upcoming camps by sport and state</a></td></tr>';
+
+function publicClient() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    auth: { persistSession: false },
+  });
+}
+
+async function liveCampRows() {
+  try {
+    return (await campRows(publicClient())) || CAMP_ROWS_FALLBACK;
+  } catch {
+    return CAMP_ROWS_FALLBACK;
+  }
+}
+
 async function counts() {
   try {
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-      { auth: { persistSession: false } }
-    );
+    const supabase = publicClient();
     const [{ count: camps }, { count: approved }, { data: sportRows }] = await Promise.all([
       supabase.from("camps").select("id", { count: "exact", head: true }),
       supabase
@@ -68,12 +150,13 @@ async function counts() {
 
 export async function GET() {
   const filePath = path.join(process.cwd(), "public", "recruitgrid-app.html");
-  const [html, n] = await Promise.all([readFile(filePath, "utf-8"), counts()]);
+  const [html, n, rows] = await Promise.all([readFile(filePath, "utf-8"), counts(), liveCampRows()]);
   const filled = html
     .replaceAll("{{CAMP_COUNT}}", n.camps)
     .replaceAll("{{QUESTIONNAIRE_COUNT}}", n.questionnaires)
     .replaceAll("{{CAMP_SPORTS}}", n.campSports)
-    .replaceAll("{{GIFT_LINE}}", giftLine());
+    .replaceAll("{{GIFT_LINE}}", giftLine())
+    .replaceAll("{{CAMP_ROWS}}", rows);
   return new Response(filled, {
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });
