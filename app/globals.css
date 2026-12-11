@@ -3765,3 +3765,33 @@ body:has(header.app-bar) .modal {
   border: 1px solid var(--line-strong);
   border-radius: 12px;
 }
+
+/* ---------- "Where to watch" detail choice in My Info (Dec 10 2026) ---------- */
+.sched-choice { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+/* Prefixed to outrank "body:has(header.app-bar) .field label". */
+body:has(header.app-bar) .sched-choice > label {
+  flex: 1 1 240px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-body), sans-serif;
+}
+body:has(header.app-bar) .sched-choice > label.on { border-color: var(--gold); background: #fbf5e6; }
+.sched-choice input { width: auto; margin-top: 3px; accent-color: #b8871f; }
+.sched-choice b { display: block; font-size: 14px; color: var(--ink); }
+.sched-choice span span { display: block; font-size: 13px; color: var(--sub); line-height: 1.45; margin-top: 2px; }
+
+/* ---------- Athlete profile page: warm cream below the dark scoreboard ----------
+   The hero stays dark on purpose (coaches scan it, athletes share it); only
+   the page behind the white panel moves to the warm site cream. */
+body:has([class*="__coachView"]) {
+  --chalk: #faf7f1;
+  --background: #faf7f1;
+}

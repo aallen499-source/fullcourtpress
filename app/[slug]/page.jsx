@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { getEmbedUrl, isUploadedVideoUrl } from '@/lib/video-embed';
 import styles from './profile.module.css';
 import OpenBeacon from './OpenBeacon';
+import CopyEmail from './CopyEmail';
+import Link from 'next/link';
 
 const KIND_LABELS = {
   game: 'Game',
@@ -46,13 +48,15 @@ function FilmCard({ film }) {
         </div>
       ) : isUploadedVideoUrl(film.url) ? (
         <div className={styles.filmEmbed}>
-          <video controls preload="metadata" src={film.url} />
+          {/* #t=0.1 makes browsers (Safari above all) paint the first frame
+              instead of an empty black box at 0:00. */}
+          <video controls preload="metadata" playsInline src={film.url.includes('#') ? film.url : `${film.url}#t=0.1`} />
         </div>
       ) : (
         <div className={styles.filmThumb}>▶</div>
       )}
       <div className={styles.filmBody}>
-        <div className={styles.filmTitle}>{film.title}</div>
+        <div className={styles.filmTitle}>{film.title || 'Game film'}</div>
         <div className={styles.filmMeta}>{film.sport || ''}</div>
         <div className={styles.filmDesc}>{film.description || ''}</div>
         {/* The link is optional in the Film Locker, so a published entry can
@@ -91,7 +95,9 @@ async function getPublishedProfile(slug) {
   // game tonight does not vanish from the page at 5pm.
   const todayPT = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
   const { data: events } = await supabase
-    .from('athlete_events')
+    // The masked view (supabase/87): times and notes come back blank unless
+    // the athlete chose Full details. The table itself is no longer public.
+    .from('public_athlete_events')
     .select('*')
     .eq('user_id', profile.id)
     .or(`end_date.gte.${todayPT},and(end_date.is.null,date.gte.${todayPT})`)
@@ -145,6 +151,14 @@ export default async function AthleteProfilePage({ params }) {
     ? `mailto:${encodeURIComponent(profile.email)}?subject=${encodeURIComponent('Following up on your recruiting profile')}`
     : null;
 
+  // "Dates and cities" (the default) keeps times and courts off the page and
+  // offers this instead. A plain email, never a form: a coach will not fill
+  // one in to learn a tip-off time.
+  const showTimesAsk = profile.schedule_detail !== 'full' && Boolean(profile.email);
+  const timesMailLink = showTimesAsk
+    ? `mailto:${encodeURIComponent(profile.email)}?subject=${encodeURIComponent('Game times')}`
+    : null;
+
   const cleanHandle = (h) => (h || '').trim().replace(/^@/, '');
   const socialLinks = [
     profile.instagram && { label: 'Instagram', url: `https://instagram.com/${cleanHandle(profile.instagram)}` },
@@ -178,6 +192,8 @@ export default async function AthleteProfilePage({ params }) {
                 {profile.school ? ` · ${profile.school}` : ''}
                 {schoolLocation ? ` (${schoolLocation})` : ''}
               </div>
+              {/* Only when the athlete ticked "show my club team" (supabase/87). */}
+              {profile.club_team && <div className={styles.cvMeta}>Club: {profile.club_team}</div>}
             </div>
           </div>
           {stats.length > 0 && (
@@ -225,6 +241,7 @@ export default async function AthleteProfilePage({ params }) {
                 ))}
               </div>
             )}
+            {profile.email && <CopyEmail email={profile.email} />}
           </div>
         </div>
       </div>
@@ -250,6 +267,12 @@ export default async function AthleteProfilePage({ params }) {
                 </div>
               ))}
             </div>
+            {showTimesAsk && (
+              <div className={styles.scheduleAsk}>
+                <span>Game times and courts are shared by email.</span>
+                <a href={timesMailLink}>Email for game times →</a>
+              </div>
+            )}
           </>
         )}
 
@@ -266,7 +289,7 @@ export default async function AthleteProfilePage({ params }) {
         </div>
 
         <div className={styles.cvFooter}>
-          Shared via RecruitGrid, a self-managed recruiting profile, not an agency or verified database.
+          Shared via <Link href="/">RecruitGrid</Link>, a self-managed recruiting profile, not an agency or verified database.
         </div>
       </div>
     </>

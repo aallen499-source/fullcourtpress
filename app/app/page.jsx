@@ -530,8 +530,9 @@ export default function AppHome() {
     name: '', sport: '', gradYear: '', email: '', phone: '', showPhone: false, school: '', schoolCity: '', schoolState: '',
     position: '', height: '', gpa: '', ncaaId: '', showNcaaPublicly: false, bio: '',
     instagram: '', twitter: '', facebook: '',
-    weight: '', jerseyNumber: '', clubTeam: '', clubCoach: '', hsCoach: '', testScores: '',
+    weight: '', jerseyNumber: '', clubTeam: '', showClubTeam: false, clubCoach: '', hsCoach: '', testScores: '',
     intendedMajor: '', keyStats: '', parentContact: '', stats: {},
+    scheduleDetail: 'cities',
   });
   const [role, setRole] = useState(null);
   // Two independent mailing streams — camp reminders (transactional, on by
@@ -758,6 +759,8 @@ export default function AppHome() {
         weight: p?.weight || '',
         jerseyNumber: p?.jersey_number || '',
         clubTeam: p?.club_team || '',
+        showClubTeam: !!p?.show_club_team,
+        scheduleDetail: p?.schedule_detail === 'full' ? 'full' : 'cities',
         clubCoach: p?.club_coach || '',
         hsCoach: p?.hs_coach || '',
         testScores: p?.test_scores || '',
@@ -2545,6 +2548,8 @@ export default function AppHome() {
         weight: infoForm.weight,
         jersey_number: infoForm.jerseyNumber,
         club_team: infoForm.clubTeam,
+        show_club_team: !!infoForm.showClubTeam,
+        schedule_detail: infoForm.scheduleDetail === 'full' ? 'full' : 'cities',
         club_coach: infoForm.clubCoach,
         hs_coach: infoForm.hsCoach,
         test_scores: infoForm.testScores,
@@ -5377,8 +5382,8 @@ export default function AppHome() {
                 </summary>
                 <div style={{ paddingBottom: 14 }}>
                   <div className="hint" style={{ marginBottom: 12 }}>
-                    These show on your public profile, above your film. A coach who likes what he sees wants to
-                    know where to watch you next. This answers it without him having to write and ask. Past
+                    These show on your public profile, above your film. A coach who likes your film wants to
+                    know where to watch you next. This answers it without them having to write and ask. Past
                     dates drop off on their own.
                   </div>
                   {upcomingEvents.length === 0 ? (
@@ -5403,6 +5408,28 @@ export default function AppHome() {
                     </div>
                   )}
                   <button type="button" className="btn ghost small" onClick={openAddEvent}>+ Add a date</button>
+                  {/* supabase/87: 'cities' hides times, courts and notes from the
+                      public page (and the public API); coaches get an email button. */}
+                  <div className="field" style={{ marginTop: 14, marginBottom: 0 }}>
+                    <label>What coaches see on your profile</label>
+                    <div className="sched-choice">
+                      {[
+                        ['cities', 'Dates and cities', 'Date, event and city. Times and courts stay private, with an Email for game times button.'],
+                        ['full', 'Full details', 'Also shows times, courts and your notes.'],
+                      ].map(([v, t, d]) => (
+                        <label key={v} className={infoForm.scheduleDetail === v ? 'on' : ''}>
+                          <input
+                            type="radio"
+                            name="schedule-detail"
+                            checked={infoForm.scheduleDetail === v}
+                            onChange={() => setInfoForm({ ...infoForm, scheduleDetail: v })}
+                          />
+                          <span><b>{t}</b><span>{d}</span></span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="hint" style={{ fontSize: 12.5, marginTop: 6 }}>Press Save Info below to keep your choice.</div>
+                  </div>
                   {pastEventCount > 0 && (
                     <div className="hint" style={{ marginTop: 10, fontSize: 12.5 }}>
                       {pastEventCount} past {pastEventCount === 1 ? 'date is' : 'dates are'} kept here but hidden from your public profile.
@@ -5445,6 +5472,11 @@ export default function AppHome() {
                   <div className="field">
                     <label>Club / AAU team</label>
                     <input value={infoForm.clubTeam} onChange={(e) => setInfoForm({ ...infoForm, clubTeam: e.target.value })} />
+                    {/* Team name only (supabase/87). The coach fields never go public. */}
+                    <label style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, textTransform: 'none', letterSpacing: 0, fontSize: 13 }}>
+                      <input type="checkbox" checked={!!infoForm.showClubTeam} onChange={(e) => setInfoForm({ ...infoForm, showClubTeam: e.target.checked })} style={{ width: 'auto' }} />
+                      Show my club team on my public profile
+                    </label>
                   </div>
                   <div className="field">
                     <label>Club / AAU coach (name &amp; contact)</label>
@@ -6897,7 +6929,7 @@ export default function AppHome() {
                   </select>
                 </div>
                 <div className="field">
-                  <label>Time <span className="hint">(optional)</span></label>
+                  <label>Time <span className="hint">(optional, shown with Full details)</span></label>
                   <input value={eventForm.time_note} onChange={(e) => setEventForm({ ...eventForm, time_note: e.target.value })} placeholder="6pm, or Court 3 at 9am" />
                 </div>
               </div>
@@ -6906,11 +6938,11 @@ export default function AppHome() {
                 <input value={eventForm.title} onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })} placeholder="vs Durango, or USA Preps Showcase" />
               </div>
               <div className="field">
-                <label>Where <span className="hint">(optional)</span></label>
-                <input value={eventForm.location} onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })} placeholder="Liberty HS, Henderson NV" />
+                <label>Where <span className="hint">(optional, the city is enough)</span></label>
+                <input value={eventForm.location} onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })} placeholder="Henderson, NV" />
               </div>
               <div className="field">
-                <label>Anything else a coach should know <span className="hint">(optional)</span></label>
+                <label>Anything else a coach should know <span className="hint">(optional, shown with Full details)</span></label>
                 <input value={eventForm.note} onChange={(e) => setEventForm({ ...eventForm, note: e.target.value })} placeholder="Jersey #4, playing up on the 17U team" />
               </div>
               <div className="modal-actions">
