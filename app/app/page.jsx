@@ -4383,7 +4383,7 @@ export default function AppHome() {
           coach, the address and the date it was read; everyone else sees
           that a row has one, and Add to roster works as it always has. */}
       {currentTab === 'college' && (
-        <div className="cf-dark">
+        <div className="cf-card">
           {/* Accounts from before Nov 11 have the Coach Finder without a
               plan, so only a plan (or gift) says "Athlete plan". */}
           <div className="cf-eyebrow">
