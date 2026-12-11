@@ -13,7 +13,7 @@ export const metadata = {
 // same PLANS config the in-app Plans tab uses so the two can't drift.
 export default function PricingPage() {
   return (
-    <main className={styles.wrap}>
+    <main className={`${styles.wrap} dark-page`}>
       <div className={styles.inner}>
         <Link className={styles.back} href="/">
           ← RecruitGrid

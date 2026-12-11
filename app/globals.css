@@ -2762,7 +2762,7 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   text-decoration: none;
 }
 
-.site-nav-brand span {
+.site-nav-word span {
   color: var(--gold);
 }
 
@@ -3449,4 +3449,133 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
 /* The printable gift card (/gift/card) prints the card alone. */
 @media print {
   .site-nav { display: none !important; }
+}
+
+/* ===================================================================
+   Warm public pages: the 2027 redesign, stage 1 (Dec 10 2026).
+   Warm off-white paper, thin warm borders, no shadows, Newsreader serif
+   headings over Inter body. Mockups: ~/Desktop/recruitgrid-graphics/mockups.
+
+   Scoped with body:has(> nav.site-nav): app/SiteNav.jsx renders the full
+   public bar (a <nav>) only on public pages, and server-renders it, so the
+   look is right on first paint. The dashboard (no SiteNav), athlete
+   profiles and film pages (only the small <div class="site-nav-min">) and
+   the static home page keep their own styles until their own stages. A
+   page with a dark background (pricing, until its own redesign) puts
+   className="dark-page" on its <main> to stay out.
+   =================================================================== */
+body:has(> nav.site-nav):not(:has(> main.dark-page)) {
+  --chalk: #faf7f1;
+  --background: #faf7f1;
+  --paper: #fffdf9;
+  --ink: #1b1a17;
+  --sub: #6f6a60;
+  --line: #e5dfd3;
+  --line-strong: #d8d0c0;
+  --gold-dim: #b8871f;
+  --serif: 'Newsreader', 'Newsreader Fallback', Georgia, serif;
+}
+
+/* The slim black bar: RG mark plus the condensed wordmark, same as /app. */
+nav.site-nav {
+  min-height: 60px;
+  padding: 10px 32px;
+}
+
+@media (max-width: 600px) {
+  nav.site-nav {
+    padding: 10px 20px;
+  }
+}
+
+.site-nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.site-nav-mark {
+  height: 26px;
+  width: auto;
+  display: block;
+}
+
+/* Headings: serif, sentence case. Sizes step up a little because mixed-case
+   serif reads smaller than the uppercase condensed face it replaces.
+   !important because about fifty public headings set the old face inline
+   (style={{ fontFamily: 'var(--font-display)', textTransform: 'uppercase' }});
+   a stylesheet !important beats an inline style, and this is scoped to the
+   public pages, so it's one rule instead of fifty edits. Margins and colors
+   set inline still apply. */
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main :is(h1, .guide-h1) {
+  font-family: var(--serif) !important;
+  text-transform: none !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em !important;
+  line-height: 1.12 !important;
+  font-size: clamp(2rem, 4.2vw, 2.75rem) !important;
+  color: var(--ink);
+}
+
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main :is(h2, .guide-h2, .read-next-title) {
+  font-family: var(--serif) !important;
+  text-transform: none !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.005em !important;
+  line-height: 1.2 !important;
+  font-size: 1.55rem !important;
+  color: var(--ink);
+}
+
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main .read-next-title {
+  font-size: 1.3rem !important;
+}
+
+/* Inline mono date lines (camp and questionnaire pages) become Inter. */
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main [style*="font-mono-fcp"] {
+  font-family: var(--font-body), sans-serif !important;
+  letter-spacing: 0.04em !important;
+}
+
+/* Small labels: Inter instead of the condensed or mono faces. */
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main :is(.guide-kicker, .guide-short span, .guide-example figcaption) {
+  font-family: var(--font-body), sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main .camp-meta {
+  font-family: var(--font-body), sans-serif;
+  letter-spacing: 0.04em;
+  color: var(--gold-dim);
+}
+
+/* The guide call to action was a black card; it becomes a light one. */
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main .guide-cta {
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 22px 24px;
+}
+
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main .guide-cta-title {
+  font-family: var(--serif);
+  text-transform: none;
+  font-weight: 500;
+  font-size: 1.4rem;
+  color: var(--ink);
+}
+
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main .guide-cta p {
+  color: var(--sub);
+}
+
+/* No drop shadows on the public pages: borders do the work. */
+body:has(> nav.site-nav):not(:has(> main.dark-page)) main * {
+  box-shadow: none;
+}
+
+body:has(> nav.site-nav):not(:has(> main.dark-page)) .site-footer {
+  border-top: 1px solid var(--line);
 }

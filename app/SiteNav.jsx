@@ -24,7 +24,7 @@ import { createClient } from '@/lib/supabase-browser';
 // The quiz is a focused, one-question-at-a-time page opened from social links,
 // so it keeps its own minimal header rather than the full bar.
 const APP_PAGES = ['/app', '/auth', '/api', '/quiz'];
-const PUBLIC_PREFIXES = ['/resources', '/camps', '/questionnaires', '/pricing', '/about', '/privacy', '/terms', '/parent', '/unsubscribe', '/signin'];
+const PUBLIC_PREFIXES = ['/resources', '/camps', '/questionnaires', '/coaches', '/pricing', '/about', '/privacy', '/terms', '/parent', '/unsubscribe', '/signin'];
 
 export default function SiteNav() {
   const pathname = usePathname() || '/';
@@ -61,7 +61,12 @@ export default function SiteNav() {
   return (
     <nav className="site-nav">
       <Link href="/" className="site-nav-brand">
-        Recruit<span>Grid</span>
+        {/* The gold RG mark (same art as the favicon and app icon) beside the
+            condensed wordmark, as on the dashboard's bar. Decorative: the
+            wordmark is the link's text. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/recruitgrid-mark.png" alt="" className="site-nav-mark" width="28" height="26" />
+        <span className="site-nav-word">Recruit<span>Grid</span></span>
       </Link>
       <div className="site-nav-links">
         <Link href="/resources">Resources</Link>
