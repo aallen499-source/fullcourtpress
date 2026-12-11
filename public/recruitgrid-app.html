@@ -643,6 +643,8 @@
   .college-row:hover{background:rgba(23,24,26,0.03);}
   .college-name{font-weight:700;font-size:14px;}
   .college-count{font-family:var(--mono);font-size:11px;color:var(--sub);margin-bottom:10px;}
+  .wel-gift{display:block;width:max-content;max-width:100%;margin:12px auto 0;font-size:13.5px;font-weight:600;color:var(--gold);text-decoration:none;}
+  .wel-gift:hover{text-decoration:underline;}
 </style>
 </head>
 <body>
@@ -667,6 +669,7 @@
         <button class="btn gold" onclick="startOnboarding()">Start free</button>
       </div>
       <div class="wel-note">Free to start · No credit card · Magic link sign-in</div>
+      {{GIFT_LINE}}
       <a href="/signin" class="btn ghost light" style="display:inline-flex;padding:8px 18px;font-size:12px;margin-top:14px;text-decoration:none;">Already started? Sign in</a>
     </div>
   </div>

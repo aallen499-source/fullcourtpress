@@ -57,6 +57,9 @@ export default function SignIn() {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsNewIntent(true);
     }
+    // The invite page (/join, Dec 2026) asks for the email first.
+    const given = String(params.get('email') || '').trim();
+    if (given.length <= 200 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(given)) setEmail(given);
     const tracked = trackSlugFrom(params.get('track'));
     if (tracked) {
       setIsNewIntent(true);

@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase-admin';
-import { isGiftPlan, GIFT_REMINDER_DAYS } from '@/lib/plan-access';
+import { isFreeGrant, GIFT_REMINDER_DAYS } from '@/lib/plan-access';
 import { giftEndingEmail } from '@/lib/emails/gift-ending';
 import { upgradeToken } from '@/lib/parent-upgrade';
 
@@ -87,7 +87,8 @@ export async function GET(request) {
     try {
       // A two-week gift gets its heads-up closer to the end (lib/plan-access.js);
       // a week's notice would arrive halfway through it.
-      const gift = isGiftPlan(sub.plan);
+      // A teammate invite's two weeks get the same heads-up as a gift.
+      const gift = isFreeGrant(sub.plan);
       if (gift && new Date(sub.current_period_end) - now > GIFT_REMINDER_DAYS * 24 * 60 * 60 * 1000) continue;
       const { data: profile } = await admin.from('profiles').select('login_email, name, role, created_at').eq('id', sub.user_id).maybeSingle();
       if (!profile?.login_email) {

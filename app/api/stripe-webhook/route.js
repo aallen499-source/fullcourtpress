@@ -3,6 +3,8 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { subscriptionConfirmationEmail } from '@/lib/emails/subscription-confirmation';
 import { parentPaidEmail } from '@/lib/emails/parent-upgrade';
 import { isAccountId } from '@/lib/parent-upgrade';
+import { isGiftSession, recordGift, deliverGift, sendGiftEmail } from '@/lib/season-gift';
+import { giftEmails } from '@/lib/emails/season-gift';
 
 // Stripe requires the raw request body for signature verification, so this
 // route must not run through any body-parsing middleware.
@@ -264,6 +266,16 @@ export async function POST(request) {
         // runs before any account lookup and never needs one.
         if (/playbook/i.test(boughtName)) {
           await deliverPlaybook({ email, name: full.customer_details?.name || '' });
+          break;
+        }
+
+        // A Season Pass gift (lib/season-gift.js): bought by someone who
+        // usually has no account, for an athlete who starts it later. Nothing
+        // to put on an account yet. The thank-you page may have recorded it
+        // already; recordGift is keyed on the session, so this is once.
+        if (isGiftSession(full)) {
+          const gift = await recordGift(supabaseAdmin, full);
+          if (gift) await deliverGift(supabaseAdmin, gift, { send: sendGiftEmail, emails: giftEmails });
           break;
         }
 

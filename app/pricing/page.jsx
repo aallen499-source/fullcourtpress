@@ -51,6 +51,17 @@ export default function PricingPage() {
           ))}
         </div>
 
+        {/* The Season Pass as a gift (Dec 2026, /gift): bought without an
+            account, started by the athlete when they're ready. */}
+        <div className={styles.giftStrip}>
+          <span className={styles.giftEmoji} aria-hidden="true">🎁</span>
+          <p>
+            <b>Give a Season Pass.</b>
+            {` ${PLANS.find((p) => p.id === 'season')?.price} for 4 months of everything in Athlete. They start it when they’re ready, so it can wait for camp season.`}
+          </p>
+          <Link className={styles.ctaGold} href="/gift">Give it</Link>
+        </div>
+
         <h2 className={styles.tableTitle}>Compare plans</h2>
         <div className={styles.tableWrap}>
           <table className={styles.table}>

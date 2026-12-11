@@ -3412,3 +3412,42 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   .camp-alert-form input[type="email"] { flex: 1; width: auto; min-width: 0; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- Teammate invite strip (Dec 2026, lib/referrals.js) ----------
+   Dark, so it sets its own --line and --sub (see .cf-dark). */
+.invite-strip {
+  --line: #3a3943;
+  --sub: #a9a9b1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem 0.875rem;
+  background: #16151a;
+  color: #e6e6ea;
+  border-radius: 10px;
+  padding: 0.75rem 0.875rem;
+  margin: 0.75rem 0 1rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.invite-strip-icon { font-size: 1.25rem; flex: none; }
+.invite-strip-text { flex: 1 1 18rem; }
+.invite-strip-text b { color: #fff; }
+.invite-strip-link { font-family: var(--font-mono-fcp), monospace; font-size: 0.75rem; color: var(--gold); white-space: nowrap; display: inline-block; }
+.invite-strip-actions { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+.invite-strip .invite-strip-copy { color: #f0f0ee; border-color: #6b6a73; }
+.invite-strip-x {
+  background: none;
+  border: 0;
+  color: #8d8d96;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.25rem;
+}
+.invite-strip-x:hover { color: #fff; }
+
+/* The printable gift card (/gift/card) prints the card alone. */
+@media print {
+  .site-nav { display: none !important; }
+}

@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { announcementEmail, addressesAnnouncementEmail, nextStepFor } from '@/lib/emails/announcement';
+import { announcementEmail, addressesAnnouncementEmail, giftAnnouncementEmail, nextStepFor } from '@/lib/emails/announcement';
 import { sendEmail } from '@/lib/parent-weekly';
 import { staffDirectoryFor } from '@/lib/staff-directory';
 import { sportOf } from '@/lib/staff-page-parser';
@@ -26,7 +26,10 @@ const SITE = 'https://recruitgrid.app';
 const BATCH = 100; // Resend's batch endpoint limit
 
 // The current campaign. Change this when the next announcement is written.
-const CAMPAIGN = 'coach-addresses-2026-11';
+// 'coach-addresses-2026-11' went out in November; the holiday Season Pass
+// gift (lib/season-gift.js, /gift) is next.
+const CAMPAIGN = 'season-gift-2026-12';
+const GIFT_CAMPAIGN = CAMPAIGN.startsWith('season-gift');
 
 // profiles.login_email is kept in step with the sign-in address at sign-in
 // (auth/callback), so accounts that haven't signed in since that was added can
@@ -43,6 +46,18 @@ async function authEmails(admin) {
 }
 
 async function accountsWithSteps(admin, ids, emails) {
+  if (GIFT_CAMPAIGN) {
+    // The same email for everyone, by name: no roster lookups needed.
+    const { data: profiles } = await admin.from('profiles').select('id, name, login_email, role, unsubscribe_token').in('id', ids);
+    return (profiles || []).map((p) => {
+      const { subject, html } = giftAnnouncementEmail({
+        firstName: String(p.name || '').trim().split(/\s+/)[0] || '',
+        parent: p.role === 'parent',
+        unsubscribeUrl: `${SITE}/unsubscribe?t=${p.unsubscribe_token}&type=updates`,
+      });
+      return { p, to: emails.get(p.id) || p.login_email, subject, html, stats: null };
+    });
+  }
   const [{ data: profiles }, { data: coaches }] = await Promise.all([
     admin.from('profiles').select('id, name, login_email, role, sport, public_published, unsubscribe_token, email_product_updates, is_owner').in('id', ids),
     admin.from('coaches').select('user_id, school, level, sport, email, status, last_emailed_at').in('user_id', ids),

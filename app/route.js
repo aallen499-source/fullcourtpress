@@ -17,6 +17,15 @@ export const revalidate = 3600;
 // shows a number that is months out of date.
 const FALLBACK = { camps: "400", questionnaires: "3,900", campSports: "10" };
 
+// The Season Pass gift (Dec 2026) under the Start free button, for the
+// holidays only (Nov 15 to Dec 31, Pacific). The page is cached for an hour,
+// so it can show an hour either side; that's fine for a gift link.
+function giftLine(now = Date.now()) {
+  const md = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }).slice(5);
+  if (md < "11-15") return "";
+  return '<a class="wel-gift" href="/gift">🎁 Give a Season Pass for the holidays →</a>';
+}
+
 // Every count on the page goes through here so they all read "3,998", not "3998".
 const fmt = (n) => Number(n).toLocaleString("en-US");
 
@@ -63,7 +72,8 @@ export async function GET() {
   const filled = html
     .replaceAll("{{CAMP_COUNT}}", n.camps)
     .replaceAll("{{QUESTIONNAIRE_COUNT}}", n.questionnaires)
-    .replaceAll("{{CAMP_SPORTS}}", n.campSports);
+    .replaceAll("{{CAMP_SPORTS}}", n.campSports)
+    .replaceAll("{{GIFT_LINE}}", giftLine());
   return new Response(filled, {
     headers: { "Content-Type": "text/html; charset=utf-8" },
   });

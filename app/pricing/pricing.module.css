@@ -240,3 +240,27 @@
      splits into "PER" and "SEASON" on the narrowest of the five cards. */
   .price span { display: block; margin-top: 2px; }
 }
+
+/* Season Pass gift (Dec 2026): one slim strip under the plans. */
+.giftStrip {
+  display: flex;
+  align-items: center;
+  gap: 12px 14px;
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #3a3943;
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  background: #1f1e24;
+}
+.giftStrip p {
+  flex: 1 1 280px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(239, 242, 236, 0.82);
+}
+.giftStrip p b { color: #fff; }
+.giftStrip .ctaGold { flex: none; }
+.giftEmoji { font-size: 22px; flex: none; }

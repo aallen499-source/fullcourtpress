@@ -3,6 +3,7 @@ import { sendPushToUser } from '@/lib/push';
 import { coachLastName } from '@/lib/default-templates';
 import { openAlertEmail } from '@/lib/emails/open-alert';
 import { sendEmail } from '@/lib/parent-weekly';
+import { ensureInviteCode, inviteUrl, rewardedCount, MAX_REWARDED } from '@/lib/referrals';
 
 // Records that the profile link an athlete emailed to one coach was opened.
 // See supabase/54-profile-link-opens.sql for the reasoning.
@@ -116,7 +117,17 @@ export async function POST(request) {
           .filter(Boolean)
           .sort()
           .pop();
+        // The teammate invite (lib/referrals.js) rides along while it still
+        // earns them time. A failure here must never cost the alert itself.
+        let invite = '';
+        try {
+          if ((await rewardedCount(admin, profile.id)) < MAX_REWARDED) {
+            const code = await ensureInviteCode(admin, profile.id);
+            if (code) invite = inviteUrl(code);
+          }
+        } catch { /* no invite box this time */ }
         const { subject, html } = openAlertEmail({
+          inviteUrl: invite,
           parent: profile.role === 'parent',
           firstName: String(profile.name || '').trim().split(/\s+/)[0] || '',
           coachLabel: surname ? `Coach ${surname}` : 'A coach',

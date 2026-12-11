@@ -25,7 +25,7 @@ import { normSchool } from '@/lib/roster-import';
 import { fieldsForSport, statLine, TRACK_PAIRS, sportKey } from '@/lib/stat-fields';
 import { getEmbedUrl, isUploadedVideoUrl, generateShareId } from '@/lib/video-embed';
 import { PLANS, STRIPE_LINKS } from '@/lib/plans';
-import { hasPaidAccess, isGiftPlan, isFixedTerm } from '@/lib/plan-access';
+import { hasPaidAccess, isGiftPlan, isInvitePlan, isFixedTerm } from '@/lib/plan-access';
 import { checkoutUrl, maskEmail } from '@/lib/checkout-link';
 import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } from '@/lib/monthly-checklist';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
@@ -2240,6 +2240,126 @@ export default function AppHome() {
   // a ref, because the effect below runs again when the account loads, and
   // taken off the address bar so a refresh doesn't offer it again.
   const trackedRef = useRef(undefined);
+
+  // Teammate invites (Dec 2026, lib/referrals.js). `invite` is my own link and
+  // any teammates who joined from it that I haven't seen; the ref keeps a new
+  // account's own referral, which pays out once they add a school.
+  const [invite, setInvite] = useState(null);
+  const [inviteHidden, setInviteHidden] = useState(false);
+  const [inviteWeekOk, setInviteWeekOk] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [inviteeReward, setInviteeReward] = useState(null);
+  const inviteRef = useRef({ started: false, pending: false, checking: false });
+
+  async function reloadSubscription() {
+    if (!user) return;
+    const { data } = await supabase.from('subscriptions').select('*').eq('user_id', user.id).maybeSingle();
+    if (data) setSubscription(data);
+  }
+
+  function inviteResult(out) {
+    if (!out?.referral) return;
+    inviteRef.current.pending = !out.rewarded;
+    if (out.rewarded && !out.already) {
+      setInviteeReward({ until: out.inviteeUntil || null });
+      reloadSubscription();
+    }
+  }
+
+  useEffect(() => {
+    if (!user || inviteRef.current.started) return;
+    inviteRef.current.started = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    try { setInviteHidden(localStorage.getItem('rg-invite-hidden') === '1'); } catch { /* no storage */ }
+    fetch('/api/referral').then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setInvite(d); }).catch(() => {});
+
+    const age = Date.now() - new Date(user.created_at || 0).getTime();
+    if (!(age >= 0 && age < 60 * 864e5)) return;
+    let ref = null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      ref = params.get('ref');
+      if (params.has('ref')) {
+        params.delete('ref');
+        const q = params.toString();
+        window.history.replaceState(null, '', `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`);
+      }
+      if (!ref) {
+        const saved = JSON.parse(localStorage.getItem('rg-ref') || 'null');
+        if (saved?.code && Date.now() - saved.at < 7 * 864e5) ref = saved.code;
+      }
+    } catch { /* no URL or storage */ }
+    const body = ref && age < 3 * 864e5 ? { action: 'claim', code: ref } : { action: 'check' };
+    fetch('/api/referral', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((out) => {
+        if (body.action === 'claim') { try { localStorage.removeItem('rg-ref'); } catch { /* no storage */ } }
+        inviteResult(out);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  // A new athlete who came from an invite earns the two weeks with their
+  // first school: check again when the list stops being empty.
+  useEffect(() => {
+    if (!user || !inviteRef.current.pending || inviteRef.current.checking || coaches.length === 0) return;
+    inviteRef.current.checking = true;
+    fetch('/api/referral', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'check' }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(inviteResult)
+      .catch(() => {})
+      .finally(() => { inviteRef.current.checking = false; });
+  }, [user, coaches.length]);
+
+  // The invite strip asks on a day a coach opened the profile, and at most
+  // once a week: the first day it shows starts the week.
+  const coachOpenedToday = coaches.some((c) => c.link_last_opened_at && loadedAt - new Date(c.link_last_opened_at).getTime() < 864e5);
+  useEffect(() => {
+    if (!coachOpenedToday) return;
+    try {
+      const last = Number(localStorage.getItem('rg-invite-shown') || 0);
+      const sameDay = last && new Date(last).toDateString() === new Date().toDateString();
+      if (!last || Date.now() - last >= 7 * 864e5) {
+        localStorage.setItem('rg-invite-shown', String(Date.now()));
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setInviteWeekOk(true);
+      } else {
+        setInviteWeekOk(Boolean(sameDay));
+      }
+    } catch { setInviteWeekOk(true); }
+  }, [coachOpenedToday]);
+
+  function hideInvite() {
+    try { localStorage.setItem('rg-invite-hidden', '1'); } catch { /* no storage */ }
+    setInviteHidden(true);
+  }
+
+  const inviteMessage = invite?.link
+    ? `We've been using RecruitGrid to email college coaches and see when they open the profile. Sign up with this link and we both get 2 weeks of the full plan: ${invite.link}`
+    : '';
+
+  async function shareInvite() {
+    if (!invite?.link) return;
+    try {
+      if (navigator.share) { await navigator.share({ text: inviteMessage }); return; }
+    } catch { return; /* closed the share sheet */ }
+    window.location.href = `sms:?&body=${encodeURIComponent(inviteMessage)}`;
+  }
+
+  async function copyInvite() {
+    if (!invite?.link) return;
+    try {
+      await navigator.clipboard.writeText(invite.link);
+      setInviteCopied(true);
+      setTimeout(() => setInviteCopied(false), 2500);
+    } catch { /* no clipboard */ }
+  }
+
+  function seenJoined(id) {
+    setInvite((x) => (x ? { ...x, joined: (x.joined || []).filter((j) => j.id !== id) } : x));
+    fetch('/api/referral', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'seen', id }) }).catch(() => {});
+  }
+
   useEffect(() => {
     if (!user) return undefined;
     if (trackedRef.current === undefined) {
@@ -3013,6 +3133,11 @@ export default function AppHome() {
   // A gift is the full plan with no payment behind it: no Stripe billing to
   // manage, and the plan cards still offer every plan to keep it.
   const isGift = isPaid && isGiftPlan(subscription?.plan);
+  // Two weeks from a teammate invite (lib/referrals.js), or a Season Pass
+  // someone gave them (lib/season-gift.js): the full plan with no Stripe
+  // billing behind it, so there's nothing to manage or cancel.
+  const isInvite = isPaid && isInvitePlan(subscription?.plan);
+  const noBilling = isPaid && !isGift && !isInvite && !subscription?.stripe_customer_id && isFixedTerm(subscription?.plan);
   // The three-day trial is gone. It started at signup rather than at first
   // use, so its clock ran during the one session most people ever had, and
   // what it unlocked — unlimited coaches and film above the free 10 and 2 —
@@ -3308,6 +3433,29 @@ export default function AppHome() {
     const coachLabel = (c) => (c.name && c.name !== 'Coaching Staff' ? c.name : `${c.school} staff`);
     const items = [];
 
+    // Teammate invites (lib/referrals.js): good news first.
+    const inviteDay = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    if (inviteeReward) {
+      items.push({
+        key: 'invite-reward',
+        icon: '🎉',
+        tone: 'hot',
+        text: <><b>Two weeks of Athlete are yours</b>{` from your teammate’s invite${inviteeReward.until ? `, until ${inviteDay(inviteeReward.until)}` : ''}. Coach Finder and every camp are open.`}</>,
+        action: 'Open Coach Finder',
+        onClick: () => { setInviteeReward(null); setActiveTab('college'); },
+      });
+    }
+    for (const j of (invite?.joined || []).slice(0, 2)) {
+      items.push({
+        key: `joined-${j.id}`,
+        icon: '🎉',
+        tone: 'hot',
+        text: <><b>{`${j.firstName || 'A teammate'} joined from your invite.`}</b>{` ${j.rewarded ? (j.until ? `You both have Athlete until ${inviteDay(j.until)}.` : 'You both get two weeks of Athlete; yours comes off your next renewal.') : 'Thanks for spreading the word.'}`}</>,
+        action: 'Got it',
+        onClick: () => seenJoined(j.id),
+      });
+    }
+
     if (!published) {
       items.push({ key: 'publish', icon: '🪪', text: <><b>Publish your profile:</b> the link in every email is blank until you do.</>, action: 'Finish setup', onClick: () => setSetupOpen(true) });
     }
@@ -3588,6 +3736,23 @@ export default function AppHome() {
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+
+          {/* Teammate invite (lib/referrals.js): asked the day a coach opened
+              the profile, when RecruitGrid has just proved itself. */}
+          {role !== 'coach' && invite?.link && coachOpenedToday && inviteWeekOk && !inviteHidden && (invite.rewarded ?? 0) < (invite.max ?? 3) && (
+            <div className="invite-strip">
+              <span className="invite-strip-icon" aria-hidden="true">🤝</span>
+              <span className="invite-strip-text">
+                <b>A coach looked. Bring a teammate.</b>{' You both get 2 weeks of Athlete when they sign up and add a school. '}
+                <span className="invite-strip-link">{invite.link.replace('https://', '')}</span>
+              </span>
+              <span className="invite-strip-actions">
+                <button type="button" className="btn gold small" onClick={shareInvite}>Text it</button>
+                <button type="button" className="btn ghost small invite-strip-copy" onClick={copyInvite}>{inviteCopied ? 'Copied' : 'Copy'}</button>
+                <button type="button" className="invite-strip-x" onClick={hideInvite} aria-label="Hide teammate invites">×</button>
+              </span>
             </div>
           )}
 
@@ -5528,8 +5693,8 @@ export default function AppHome() {
             <div id="announce" className="migrate-prompt util-card" style={{ marginTop: 26 }}>
               <h2 style={{ fontSize: 16 }}>Owner · What&apos;s-new email</h2>
               <div className="hint" style={{ marginBottom: 12 }}>
-                Only your account sees this. Sends the new-features email to every athlete account that hasn&apos;t had it
-                and hasn&apos;t turned off update emails. Each copy with its own next step. Nobody gets it twice.
+                Only your account sees this. This time it&apos;s the holiday Season Pass gift email. It goes to every athlete
+                account that hasn&apos;t had it and hasn&apos;t turned off update emails. Nobody gets it twice.
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="btn ghost small" disabled={!!announceState.busy} onClick={() => announce('preview')}>
@@ -5824,7 +5989,16 @@ export default function AppHome() {
             </div>
           )}
 
-          {isPaid && !isGift && (
+          {(isInvite || noBilling) && (
+            <div className="migrate-prompt util-card" style={{ marginTop: 26 }}>
+              <h2 style={{ fontSize: 16 }}>{isInvite ? 'Your two weeks from a teammate invite' : `Your ${subscription?.plan || 'plan'}`}</h2>
+              <div className="hint">
+                {`You have everything in the Athlete plan until ${planEndsLabel}, with no card on file and nothing to cancel. After that the account goes back to the Free plan and keeps everything you added.`}
+              </div>
+            </div>
+          )}
+
+          {isPaid && !isGift && !isInvite && !noBilling && (
             <div id="billing" className="migrate-prompt util-card" style={{ marginTop: 26 }}>
               <h2 style={{ fontSize: 16 }}>Manage billing</h2>
               <div className="hint" style={{ marginBottom: 12 }}>

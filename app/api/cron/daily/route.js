@@ -25,6 +25,8 @@ import { GET as challenge } from '@/app/api/cron/challenge/route';
 import { GET as signupReminder } from '@/app/api/cron/signup-reminder/route';
 import { GET as indexNow } from '@/app/api/cron/indexnow/route';
 import { GET as campAlerts } from '@/app/api/cron/camp-alerts/route';
+import { GET as seasonGifts } from '@/app/api/cron/season-gifts/route';
+import { GET as referrals } from '@/app/api/cron/referrals/route';
 import { createAdminClient } from '@/lib/supabase-admin';
 
 function isAuthorized(request) {
@@ -41,6 +43,12 @@ export async function GET(request) {
   }
 
   const jobs = [
+    // First: a Season Pass gift someone picked a day for (lib/season-gift.js),
+    // often December 25, should be waiting when the athlete wakes up.
+    ['seasonGifts', seasonGifts],
+    // Teammate invites whose new athlete has since added a school
+    // (lib/referrals.js); the app usually does this the moment it happens.
+    ['referrals', referrals],
     ['subscriptionReminders', subscriptionReminders],
     ['dailyDigest', dailyDigest],
     ['campReminders', campReminders],

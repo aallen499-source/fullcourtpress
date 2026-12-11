@@ -1,7 +1,7 @@
 import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { tallySources } from '@/lib/first-touch';
-import { hasPaidAccess, hasPaidPlan, isGiftPlan } from '@/lib/plan-access';
+import { hasPaidAccess, hasPaidPlan, isFreeGrant } from '@/lib/plan-access';
 
 // One daily email covering how the product is doing and anything waiting on
 // Angela. This replaces the standalone pending-submissions job — two separate
@@ -178,7 +178,7 @@ export async function GET(request) {
     const current = (subs || []).filter((s) => hasPaidAccess(s));
     const planMix = {};
     for (const s of current) {
-      const label = isGiftPlan(s.plan) ? `${s.plan} (no payment)` : s.plan || 'unknown';
+      const label = isFreeGrant(s.plan) ? `${s.plan} (no payment)` : s.plan || 'unknown';
       planMix[label] = (planMix[label] || 0) + 1;
     }
     const paid = current.filter((s) => hasPaidPlan(s)).length;
