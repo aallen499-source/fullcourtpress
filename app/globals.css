@@ -1275,12 +1275,11 @@ select.tier-select {
 }
 
 /* Account menu in the header.
-   Selectors are prefixed with .app-shell header deliberately. The rule at
-   .app-shell header button paints every button in the header as a pale pill
-   for the dark bar — (0,1,2) beats a bare .menu-item at (0,1,0), so these
-   items rendered as near-white text on a white panel. Two classes and one
-   element gets ahead of it without resorting to !important. */
-.app-shell header .menu-item {
+   Scoped to .app-bar, the full-width top bar since Sep 17 2026. These rules
+   used to say ".app-shell header", but the new bar sits outside .app-shell,
+   so none of them matched and the menu inherited the bar's near-white text
+   on its white panel: every item looked blank until Dec 10 2026. */
+.app-bar .menu-item {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1296,13 +1295,13 @@ select.tier-select {
   cursor: pointer;
 }
 a.menu-item { text-decoration: none; box-sizing: border-box; }
-.app-shell header .menu-item:hover { background: var(--paper); }
-.app-shell header .menu-item .menu-note {
+.app-bar .menu-item:hover { background: var(--paper); }
+.app-bar .menu-item .menu-note {
   margin-left: auto;
   font-size: 11.5px;
   color: var(--sub);
 }
-.app-shell header .menu-danger { color: var(--red); }
+.app-bar .menu-danger { color: var(--red); }
 .menu-sep { height: 1px; background: var(--line); margin: 6px 4px; }
 
 /* This month's checklist (lib/monthly-checklist.js): a slim strip under the
