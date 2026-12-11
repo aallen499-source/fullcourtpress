@@ -28,7 +28,7 @@ export async function POST() {
 
   await admin.from('profiles').update({ parent_preview_at: new Date().toISOString() }).eq('id', user.id);
   try {
-    const result = await sendParentWeekly(admin, user.id);
+    const result = await sendParentWeekly(admin, user.id, new Date(), { preview: true });
     if (!result.sent) return Response.json({ error: 'The parent address hasn’t been confirmed yet.' }, { status: 400 });
   } catch (e) {
     return Response.json({ error: `Couldn’t send: ${e.message}` }, { status: 502 });

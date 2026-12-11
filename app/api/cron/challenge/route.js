@@ -63,7 +63,7 @@ export async function GET(request) {
 
   const { data: rows, error } = await admin
     .from('profiles')
-    .select('id, name, role, public_published, challenge_started_at, challenge_day, email_challenge, unsubscribe_token')
+    .select('id, name, role, public_published, challenge_started_at, challenge_day, email_challenge, unsubscribe_token, setup_nudge1_at')
     .not('challenge_started_at', 'is', null)
     .lt('challenge_day', LAST_DAY);
   if (error) return Response.json({ error: error.message }, { status: 500 });
@@ -112,7 +112,14 @@ export async function GET(request) {
       continue;
     }
     const stats = statsFor(p.id, p.public_published);
+    // Nothing started by day 3 (no profile, no school, no questionnaire):
+    // day 3 is the last one. Four more mornings of tasks for someone who
+    // signed in once and left is what makes a family feel nagged. The setup
+    // reminder is marked sent too, so the only email after this is the one
+    // gentle check-in four weeks later (setup-nudges). Added 2026-12-10.
+    const quietStop = day === 3 && !stats.published && stats.schools === 0 && stats.questionnaires === 0;
     const { subject, html } = challengeEmail({
+      last: quietStop,
       parent: p.role === 'parent',
       day,
       done: isDone(day, stats),
@@ -140,7 +147,11 @@ export async function GET(request) {
       if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
       await admin
         .from('profiles')
-        .update({ challenge_day: day, challenge_day_sent_at: new Date().toISOString() })
+        .update({
+          challenge_day: quietStop ? LAST_DAY : day,
+          challenge_day_sent_at: new Date().toISOString(),
+          ...(quietStop && !p.setup_nudge1_at ? { setup_nudge1_at: new Date().toISOString() } : {}),
+        })
         .eq('id', p.id);
       sent++;
     } catch (e) {

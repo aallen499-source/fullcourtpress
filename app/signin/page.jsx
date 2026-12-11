@@ -17,6 +17,22 @@ const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
 // (6 of 35 for Gmail), and Resend showed every one of those emails delivered.
 const isAppleMail = (email) => /@(icloud|me|mac)\.com\s*$/i.test(email || '');
 
+// School district accounts often refuse mail from outside the district. Dec 11
+// 2026: a student on a district address (cusd200.org) asked for three codes;
+// the first bounced and Resend suppressed the other two, so nothing arrived and
+// nothing on screen said why. A guess from the address, so it only advises:
+// district-style domains (k12, isd, usd, ccsd, sd + number, student, schools) or a
+// student-number address (s80931@) on anything but the big personal providers.
+const PERSONAL_MAIL = /@(gmail|googlemail|yahoo|icloud|me|mac|outlook|hotmail|live|msn|aol|proton|protonmail)\./i;
+const looksLikeSchoolEmail = (email) => {
+  const e = String(email || '').trim();
+  // .edu is a college address, which takes outside mail.
+  if (!e.includes('@') || PERSONAL_MAIL.test(e) || /\.edu\s*$/i.test(e)) return false;
+  return /@([a-z0-9-]+\.)*([a-z]*k12|[a-z]*sd\d*|students?|schools?)[.-]/i.test(e) || /^s?\d{4,}@/i.test(e);
+};
+const SCHOOL_EMAIL_TIP =
+  'That looks like a school email. Many school districts block email from outside the school, so the code may never arrive. A personal or parent email works best.';
+
 // Supabase sends one email per address per minute.
 const RESEND_WAIT = 60;
 
@@ -243,6 +259,11 @@ export default function SignIn() {
             email to an inbox they could not open. Shortened on 2026-12-04 when
             the code box arrived, but kept, because a typo still sends the code
             to the wrong inbox and no automatic check can tell josh@ from joshua@. */}
+        {looksLikeSchoolEmail(email) && (
+          <p className="muted" style={{ fontWeight: 600 }}>
+            {SCHOOL_EMAIL_TIP} Tap &ldquo;That&apos;s not right. Change it&rdquo; to switch.
+          </p>
+        )}
         {isAppleMail(email) && (
           <p className="muted" style={{ fontWeight: 600 }}>
             Using iCloud? Apple Mail often puts a first email from us in Junk. Look there for
@@ -312,6 +333,9 @@ export default function SignIn() {
           // fires again here — it only applies on mount.
           autoFocus={fixing}
         />
+        {looksLikeSchoolEmail(email) && (
+          <p className="muted" style={{ fontWeight: 600, marginTop: 0 }} role="note">{SCHOOL_EMAIL_TIP}</p>
+        )}
         <button type="submit" disabled={sending}>
           {sending ? 'Sending…' : isNewIntent ? 'Send my sign-up link' : 'Email me a sign-in link'}
         </button>

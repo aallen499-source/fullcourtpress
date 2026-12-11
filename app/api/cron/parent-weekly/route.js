@@ -34,7 +34,8 @@ export async function GET(request) {
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
   let sent = 0;
-  const skipped = { notConfirmed: 0, alreadySent: 0 };
+  const skipped = { notConfirmed: 0, alreadySent: 0, paused: 0 };
+  let pauseNotes = 0;
   const failures = [];
   for (const f of families || []) {
     if (f.parent_confirmed_email !== f.parent_email) {
@@ -48,14 +49,16 @@ export async function GET(request) {
     try {
       const result = await sendParentWeekly(admin, f.id, now);
       if (!result.sent) {
-        skipped.notConfirmed++;
+        if (result.reason === 'paused') skipped.paused++;
+        else skipped.notConfirmed++;
         continue;
       }
+      if (result.mode === 'pause') pauseNotes++;
       await admin.from('profiles').update({ parent_last_sent_at: now.toISOString() }).eq('id', f.id);
       sent++;
     } catch (e) {
       failures.push({ user: f.id, error: String(e.message || e) });
     }
   }
-  return Response.json({ sent, families: families?.length || 0, skipped, failures });
+  return Response.json({ sent, pauseNotes, families: families?.length || 0, skipped, failures });
 }

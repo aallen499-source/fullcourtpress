@@ -147,6 +147,27 @@ const picked = stalledAccounts({
 }).map((p) => p.id);
 ok('only the stalled, unbothered athlete', picked.join() === 'ready', picked.join());
 
+// Note drafting only (2026-12-10): at most two notes ever, nothing mid-challenge,
+// nothing within two days of an automatic RecruitGrid email.
+const base = profiles.find((p) => p.id === 'ready');
+const extra = [
+  { ...base, id: 'twice' },
+  { ...base, id: 'challenge', challenge_started_at: days(6), challenge_day: 5 },
+  { ...base, id: 'nudged', setup_nudge1_at: days(1) },
+  { ...base, id: 'oldnudge', first_email_nudge1_at: days(5) },
+];
+const forNote = (ps) => stalledAccounts({
+  profiles: ps,
+  coaches: roster.concat(extra.map((p) => ({ user_id: p.id, created_at: days(20) }))),
+  sentNotes: new Map([['twice', 2]]),
+  forNote: true,
+  now,
+}).map((p) => p.id);
+const pickedForNote = forNote([base, ...extra]);
+ok('notes: two sent is the limit, mid-challenge and just-nudged wait', pickedForNote.join() === 'ready,oldnudge', pickedForNote.join());
+const plain = stalledAccounts({ profiles: [base, ...extra], coaches: roster.concat(extra.map((p) => ({ user_id: p.id, created_at: days(20) }))), sentNotes: new Map([['twice', 2]]), now }).map((p) => p.id);
+ok('the Monday read still counts every stalled list', plain.length === 5, plain.join());
+
 const dupes = oneNotePerAthlete([
   { userId: 'a', fullName: 'GabrielMaddox Smith', lastTouch: 1, facts: { athlete: { classOf: '2029', state: 'KS' } } },
   { userId: 'b', fullName: 'Gabriel-Maddox Smith', lastTouch: 2, facts: { athlete: { classOf: '2029', state: 'KS' } } },
