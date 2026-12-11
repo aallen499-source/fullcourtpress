@@ -2314,6 +2314,8 @@ export default function AppHome() {
   // The invite strip asks on a day a coach opened the profile, and at most
   // once a week: the first day it shows starts the week.
   const coachOpenedToday = coaches.some((c) => c.link_last_opened_at && loadedAt - new Date(c.link_last_opened_at).getTime() < 864e5);
+  // Any coach emailed (logged or sent). Gates the notifications ask in Today.
+  const hasEmailedCoach = coaches.some((c) => lastContactAt(c));
   useEffect(() => {
     if (!coachOpenedToday) return;
     try {
@@ -3174,7 +3176,7 @@ export default function AppHome() {
   })();
   const planBadgeText = isPaid
     ? `${subscription.plan || 'Paid'}${planEndsLabel ? ` · ends ${planEndsLabel}` : ''}`
-    : 'Free account';
+    : 'Free plan · Upgrade';
 
   // A section opens itself when it already holds something, so nothing anyone
   // has filled in is ever hidden behind a collapsed heading. It only folds away
@@ -3689,7 +3691,6 @@ export default function AppHome() {
     <main className="app-shell">
 
       <InstallPrompt />
-      <PushToggle />
 
       <div className="app-tabs">
         {barTabs.map((t) => (
@@ -3736,6 +3737,9 @@ export default function AppHome() {
                   ))}
                 </ul>
               )}
+              {/* Notifications ask (app/app/PushToggle.jsx): only once a
+                  coach has been emailed, when an open is worth hearing about. */}
+              {hasEmailedCoach && <PushToggle variant="today" />}
             </div>
           )}
 
@@ -5951,7 +5955,8 @@ export default function AppHome() {
               const link = STRIPE_LINKS[p.id];
               return (
                 <div className={`plan-card${p.highlight ? ' featured' : ''}`} key={p.id}>
-                  {p.highlight && <div className="plan-flag">Most popular</div>}
+                  {/* No "Most popular" flag (Dec 2026): with a handful of paying
+                      families that isn't something we can say yet. */}
                   <div className="plan-name">{p.name}</div>
                   <div className="plan-price">
                     {p.price}

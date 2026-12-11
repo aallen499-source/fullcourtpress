@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import ReadNext from '@/app/ReadNext';
 import CampAlertBox from '../../CampAlertBox';
+import CampFilters from '../../CampFilters';
 import { permanentRedirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import {
   STATE_NAMES, SPORT_LABELS, sportLabel, slugify, stateSlugToCode,
-  getCamps, campIndex, genderOf, teamLabel, formatDate, WINDOW_DAYS, LATER_LIST_MAX,
+  getCamps, campIndex, genderOf, teamLabel, formatDate, levelKey, WINDOW_DAYS, LATER_LIST_MAX,
 } from '@/lib/camp-directory';
 import { isShowcase, namedPrograms } from '@/lib/showcases';
 
@@ -185,18 +186,28 @@ export default async function StateSportCamps({ params }) {
       {/* Camp alerts for visitors not ready to sign up (Dec 10 2026). */}
       <CampAlertBox sport={sportSlug} state={code} what={`${stateName} ${sport.toLowerCase()} camps`} />
 
+      {/* Level and season chips (app/camps/CampFilters.jsx). Rows below
+          carry data-level; the chips hide the rest in the browser only. */}
+      <CampFilters
+        levels={[...new Set([...upcoming, ...laterShown].map((c) => levelKey(c.division)).filter(Boolean))]}
+        hasSoon={upcoming.length > 0}
+        hasLater={laterShown.length > 0}
+        windowDays={WINDOW_DAYS}
+      />
+
+      <div id="camp-lists" data-level-filter="all" data-season="all">
       {upcoming.length === 0 ? (
         <div className="empty" style={{ marginBottom: 24 }}>
           <b>No college camps in the next {WINDOW_DAYS} days</b>
           {laterCount > 0 ? `${laterCount} more ${stateName} ${laterCount === 1 ? 'camp is' : 'camps are'} on the calendar later this season.` : ''}
         </div>
       ) : (
-        <div style={{ borderTop: '1px solid var(--line)', marginBottom: 24 }}>
+        <div className="camp-soon" style={{ borderTop: '1px solid var(--line)', marginBottom: 24 }}>
           {upcoming.map((c) => {
             const team = teamLabel(genderOf(c.sport));
             const meta = [c.division, team, c.eligibility].filter(Boolean).join(' · ');
             return (
-              <div key={`${c.school}-${c.camp_name}-${c.date}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '13px 0', borderBottom: '1px solid var(--line)' }}>
+              <div key={`${c.school}-${c.camp_name}-${c.date}`} data-level={levelKey(c.division) || undefined} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '13px 0', borderBottom: '1px solid var(--line)' }}>
                 <div>
                   <div style={{ fontFamily: 'var(--font-mono-fcp), monospace', fontSize: 11.5, letterSpacing: '.5px', textTransform: 'uppercase', color: 'var(--gold-dim, var(--sub))' }}>
                     {formatDate(c.date)}{c.city ? ` · ${c.city}` : ''}
@@ -263,7 +274,7 @@ export default async function StateSportCamps({ params }) {
           nothing, which left the page too thin to rank and made a gated
           catalogue look like an empty one. */}
       {laterShown.length > 0 && (
-        <>
+        <div className="camp-later">
           <h2 style={{ fontFamily: 'var(--font-display)', textTransform: 'uppercase', fontSize: '1.05rem', marginBottom: 6 }}>
             Further out in {stateName}
           </h2>
@@ -273,7 +284,7 @@ export default async function StateSportCamps({ params }) {
           </p>
           <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 26px', borderTop: '1px solid var(--line)' }}>
             {laterShown.map((c) => (
-              <li key={`later-${c.school}-${c.camp_name}-${c.date}`}
+              <li key={`later-${c.school}-${c.camp_name}-${c.date}`} data-level={levelKey(c.division) || undefined}
                   style={{ padding: '9px 0', borderBottom: '1px solid var(--line)', fontSize: 14 }}>
                 <span style={{ fontFamily: 'var(--font-mono-fcp), monospace', fontSize: 11.5, letterSpacing: '.5px', textTransform: 'uppercase', color: 'var(--sub)', marginRight: 10, whiteSpace: 'nowrap' }}>
                   {formatDate(c.date)}
@@ -287,8 +298,9 @@ export default async function StateSportCamps({ params }) {
               </li>
             )}
           </ul>
-        </>
+        </div>
       )}
+      </div>
 
       <div style={{ background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 8, padding: '18px 20px', marginBottom: 26 }}>
         <h2 style={{ fontFamily: 'var(--font-display)', textTransform: 'uppercase', fontSize: '1.05rem', marginBottom: 6 }}>

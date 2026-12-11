@@ -11,87 +11,136 @@ export const metadata = {
 // Pricing lives on its own page, reachable without an account, on purpose —
 // nobody should have to sign up to find out what something costs. Reads the
 // same PLANS config the in-app Plans tab uses so the two can't drift.
+//
+// Dec 2026 redesign (mockup: Desktop/recruitgrid-graphics/mockups/overhaul/
+// pricing.html): the warm public look, the three everyday plans side by
+// side and the occasional ones below. No "Most popular" badge: with a
+// handful of paying families that isn't something we can say yet. The
+// yearly plan is set apart by a warmer background only.
+
+const plan = (id) => PLANS.find((p) => p.id === id);
+const MAIN = ['free', 'annual', 'monthly'].map(plan).filter(Boolean);
+const season = plan('season');
+const team = plan('team');
+
+// "per year" reads better as "a year" next to a big serif price.
+const cadence = (p) =>
+  p.id === 'free' ? '' : String(p.cadence || '').replace(/^per /, 'a ').replace(/^4 months$/, 'for 4 months');
+
+const QA = [
+  ['Do I need a credit card to start?', 'No. The Free plan only asks for an email address.'],
+  [
+    'Can I cancel a paid plan?',
+    'Yes, any time from My Info. Payments go through Stripe, so your card details never touch our site.',
+  ],
+  [
+    'Who sees my athlete’s profile?',
+    'Only people you send the link to. It’s hidden from Google and private until you publish it.',
+  ],
+  [
+    'Can a parent and an athlete share one account?',
+    'Yes. Either of you can set it up, and a parent can get the Sunday update at their own email.',
+  ],
+];
+
 export default function PricingPage() {
   return (
-    <main className={`${styles.wrap} dark-page`}>
-      <div className={styles.inner}>
-        <Link className={styles.back} href="/">
-          ← RecruitGrid
-        </Link>
+    <main className={styles.wrap}>
+      <h1>What RecruitGrid costs</h1>
+      <p className={styles.lede}>
+        You can do the core work on the Free plan: your list, coach emails and the Sunday update. The paid plans add the
+        full camp calendar, every coach’s address in your sport and unlimited schools.
+      </p>
 
-        <h1 className={styles.title}>Simple pricing</h1>
-        <p className={styles.lede}>
-          Start free, no credit card. Coach links, email templates, profile alerts and reminders are all on the free plan.
-          Upgrade for the full verified camp list and unlimited roster and film.
-        </p>
-
-        <div className={styles.grid}>
-          {PLANS.map((p) => (
-            <div className={`${styles.card}${p.highlight ? ' ' + styles.featured : ''}`} key={p.id}>
-              {p.highlight && <div className={styles.flag}>Most popular</div>}
-              <div className={styles.name}>{p.name}</div>
-              <div className={styles.price}>
-                {p.price}
-                <span> {p.cadence}</span>
-              </div>
-              <div className={styles.blurb}>{p.blurb}</div>
-              <ul className={styles.feats}>
-                {p.features.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
-              {/* Everyone starts the same way — an account first, then upgrade
-                  from inside the app, so checkout can be matched to a real
-                  user. Linking straight to Stripe from here would create a
-                  payment with no account attached to it. */}
-              <Link className={p.highlight ? styles.ctaGold : styles.ctaGhost} href="/signin?intent=new">
-                {p.id === 'free' ? 'Start free' : 'Get started'}
-              </Link>
+      <div className={styles.plans}>
+        {MAIN.map((p) => (
+          <div className={`${styles.plan}${p.highlight ? ` ${styles.pick}` : ''}`} key={p.id}>
+            <div className={styles.name}>{p.name}</div>
+            <div className={styles.price}>
+              {p.price}
+              {cadence(p) && <small>{cadence(p)}</small>}
             </div>
-          ))}
-        </div>
+            <p className={styles.blurb}>{p.blurb}</p>
+            <ul className={styles.feats}>
+              {p.features.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+            {/* Everyone starts the same way: an account first, then upgrade
+                from inside the app, so checkout can be matched to a real
+                user. Linking straight to Stripe from here would create a
+                payment with no account attached to it. */}
+            <Link className={p.highlight ? styles.btn : styles.btnLine} href="/signin?intent=new">
+              {p.id === 'free' ? 'Start on the Free plan' : 'Get started'}
+            </Link>
+          </div>
+        ))}
+      </div>
 
+      <div className={styles.others}>
+        {season && (
+          <div className={styles.other}>
+            <b>{season.name} · {season.price} for 4 months</b>
+            <p>Everything in Athlete for camp season. It ends on its own, so there’s nothing to cancel.</p>
+            <Link href="/signin?intent=new">Get started →</Link>
+          </div>
+        )}
+        {team && (
+          <div className={styles.other}>
+            <b>{team.name} · {team.price} {team.cadence}</b>
+            <p>{team.blurb} One invoice for the program.</p>
+            <Link href="/signin?intent=new">Get started →</Link>
+          </div>
+        )}
         {/* The Season Pass as a gift (Dec 2026, /gift): bought without an
             account, started by the athlete when they're ready. */}
-        <div className={styles.giftStrip}>
-          <span className={styles.giftEmoji} aria-hidden="true">🎁</span>
-          <p>
-            <b>Give a Season Pass.</b>
-            {` ${PLANS.find((p) => p.id === 'season')?.price} for 4 months of everything in Athlete. They start it when they’re ready, so it can wait for camp season.`}
-          </p>
-          <Link className={styles.ctaGold} href="/gift">Give it</Link>
-        </div>
+        {season && (
+          <div className={styles.other}>
+            <b>Give a Season Pass</b>
+            <p>{season.price} for 4 months of everything in Athlete. They start it when they’re ready.</p>
+            <Link href="/gift">Give one →</Link>
+          </div>
+        )}
+      </div>
 
-        <h2 className={styles.tableTitle}>Compare plans</h2>
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Feature</th>
-                {COMPARISON.columns.map((c) => (
-                  <th scope="col" key={c}>{c}</th>
+      <div className={styles.qa}>
+        {QA.map(([q, a]) => (
+          <div key={q}>
+            <b>{q}</b>
+            <p>{a}</p>
+          </div>
+        ))}
+      </div>
+
+      <h2 className={styles.tableTitle}>Compare plans</h2>
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              {COMPARISON.columns.map((c) => (
+                <th scope="col" key={c}>{c}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARISON.rows.map(([label, ...cells]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                {cells.map((cell, i) => (
+                  <td key={COMPARISON.columns[i]}>{cell}</td>
                 ))}
               </tr>
-            </thead>
-            <tbody>
-              {COMPARISON.rows.map(([label, ...cells]) => (
-                <tr key={label}>
-                  <th scope="row">{label}</th>
-                  {cells.map((cell, i) => (
-                    <td key={COMPARISON.columns[i]}>{cell}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <p className={styles.foot}>
-          Paid plans are billed through Stripe, so card details never touch this site. You can cancel or downgrade any
-          time from My Info once you&apos;re signed in. Questions?{' '}
-          <a href="mailto:info@recruitgrid.app">info@recruitgrid.app</a>
-        </p>
+            ))}
+          </tbody>
+        </table>
       </div>
+
+      <p className={styles.foot}>
+        Paid plans are billed through Stripe, so card details never touch this site. You can cancel or downgrade any
+        time from My Info once you&apos;re signed in. Questions?{' '}
+        <a href="mailto:info@recruitgrid.app">info@recruitgrid.app</a>
+      </p>
     </main>
   );
 }

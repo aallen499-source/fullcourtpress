@@ -5,11 +5,16 @@ import { useEffect, useState } from 'react';
 // Phone/browser notifications: camp reminders, and when a coach opens the
 // profile link.
 //
-// Two places use it. variant="banner" sits at the top of the dashboard and is
-// only an invitation — once notifications are on (or blocked) it gets out of
-// the way, because a permanent "reminders are on" card pushes everything else
-// down for no reason. variant="settings" lives in Email settings, where the
-// on/off control belongs.
+// Two places use it. variant="today" is a single row inside the Today box on
+// the Roster, and is only an invitation: once notifications are on (or
+// blocked, or the family pressed Not now) it gets out of the way. It used to
+// be a full card above the tabs on every visit from day one, before anyone
+// had a reason to want it (Dec 2026 redesign). The dashboard now shows it
+// only after the first coach email, when "a coach opened your profile" is
+// something they're actually waiting for. variant="settings" lives in Email
+// settings, where the on/off control belongs, and is never hidden.
+//
+// Not now is per device (localStorage), like the permission itself.
 //
 // The iOS rule shapes this whole component: web push is delivered only to a
 // PWA that has been added to the Home Screen. An iPhone user in a Safari tab
@@ -44,7 +49,9 @@ function isIos() {
   );
 }
 
-export default function PushToggle({ variant = 'banner' }) {
+const NOT_NOW_KEY = 'rg_push_not_now';
+
+export default function PushToggle({ variant = 'today' }) {
   const [state, setState] = useState('hidden'); // hidden|off|on|denied|working|error
   const [message, setMessage] = useState('');
 
@@ -52,6 +59,13 @@ export default function PushToggle({ variant = 'banner' }) {
     let cancelled = false;
 
     (async () => {
+      if (variant !== 'settings') {
+        try {
+          if (window.localStorage.getItem(NOT_NOW_KEY)) return;
+        } catch {
+          // Storage blocked (private mode): just ask, as before.
+        }
+      }
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
       // No VAPID key configured means no push is possible; showing a button
       // that always fails is worse than showing nothing.
@@ -77,7 +91,16 @@ export default function PushToggle({ variant = 'banner' }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [variant]);
+
+  function notNow() {
+    try {
+      window.localStorage.setItem(NOT_NOW_KEY, new Date().toISOString());
+    } catch {
+      // Storage blocked: it hides for this visit only.
+    }
+    setState('hidden');
+  }
 
   async function enable() {
     setState('working');
@@ -161,59 +184,33 @@ export default function PushToggle({ variant = 'banner' }) {
     );
   }
 
-  // The banner only asks. On, or blocked, it has nothing left to say here.
+  // The Today row only asks. On, or blocked, it has nothing left to say here.
   if (state === 'on' || state === 'denied') return null;
 
-  const card = {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: 14,
-    background: 'var(--paper)',
-    border: '1px solid var(--line)',
-    borderLeft: '3px solid var(--gold)',
-    borderRadius: 8,
-    padding: '14px 16px',
-    margin: '16px 0 0',
-  };
-
   return (
-    <div style={card}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 3 }}>
-          Get notifications on this device
-        </div>
-        <div style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.55 }}>
-          {state === 'denied' ? (
-            <>
-              Notifications are blocked for this site. You can turn them back on in
-              your browser or phone settings. We can&apos;t ask again from here.
-            </>
-          ) : state === 'on' ? (
-            <>A week before any camp you&apos;ve registered for, on this device.</>
-          ) : state === 'error' ? (
-            <>Couldn&apos;t turn these on{message ? `: ${message}` : '.'}</>
-          ) : (
-            <>
-              Camp reminders, and a heads-up when a coach opens your profile, on your
-              phone, instead of an email you might miss. You can turn them off any time
-              in Email settings.
-            </>
-          )}
-        </div>
-        {(state === 'off' || state === 'error') && (
-          <button className="btn gold small" style={{ marginTop: 10 }} onClick={enable}>
-            Turn on notifications
-          </button>
+    <div className="today-item today-push">
+      <span className="today-icon" aria-hidden="true">🔔</span>
+      <span className="today-text">
+        {state === 'error' ? (
+          <>Couldn&apos;t turn notifications on{message ? `: ${message}` : '.'}</>
+        ) : (
+          <>
+            <b>Know when a coach opens your profile.</b>{' '}
+            Get it as a notification on this device, plus camp reminders. You can
+            turn them off in Email settings.
+          </>
         )}
-        {state === 'on' && (
-          <button className="btn ghost small" style={{ marginTop: 10 }} onClick={disable}>
-            Turn off
-          </button>
+      </span>
+      <span className="today-actions">
+        {state === 'working' ? (
+          <span className="muted small">Working…</span>
+        ) : (
+          <>
+            <button type="button" className="today-done" onClick={notNow}>Not now</button>
+            <button type="button" className="btn gold small" onClick={enable}>Turn on →</button>
+          </>
         )}
-        {state === 'working' && (
-          <div className="muted small" style={{ marginTop: 10 }}>Working…</div>
-        )}
-      </div>
+      </span>
     </div>
   );
 }

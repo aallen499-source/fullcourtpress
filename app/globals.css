@@ -3461,8 +3461,8 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
    look is right on first paint. The dashboard (no SiteNav), athlete
    profiles and film pages (only the small <div class="site-nav-min">) and
    the static home page keep their own styles until their own stages. A
-   page with a dark background (pricing, until its own redesign) puts
-   className="dark-page" on its <main> to stay out.
+   page with a dark background puts className="dark-page" on its <main> to
+   stay out (none does since pricing's redesign, Dec 2026).
    =================================================================== */
 body:has(> nav.site-nav):not(:has(> main.dark-page)) {
   --chalk: #faf7f1;
@@ -3578,4 +3578,54 @@ body:has(> nav.site-nav):not(:has(> main.dark-page)) main * {
 
 body:has(> nav.site-nav):not(:has(> main.dark-page)) .site-footer {
   border-top: 1px solid var(--line);
+}
+
+/* Camp filters (app/camps/CampFilters.jsx). Chips set data-level-filter and
+   data-season on #camp-lists; rows carry data-level. Rows with no
+   data-level (showcases) always show. */
+.camp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+
+.camp-chip {
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, var(--line));
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.camp-chip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+.camp-filters-gap {
+  width: 10px;
+}
+
+.camp-filters-note {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+#camp-lists[data-level-filter="D1"] [data-level]:not([data-level="D1"]),
+#camp-lists[data-level-filter="D2"] [data-level]:not([data-level="D2"]),
+#camp-lists[data-level-filter="D3"] [data-level]:not([data-level="D3"]),
+#camp-lists[data-level-filter="NAIA"] [data-level]:not([data-level="NAIA"]),
+#camp-lists[data-level-filter="JUCO"] [data-level]:not([data-level="JUCO"]),
+#camp-lists[data-season="soon"] .camp-later {
+  /* !important: the rows set display:flex inline. */
+  display: none !important;
 }
