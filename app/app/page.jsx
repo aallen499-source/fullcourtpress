@@ -530,7 +530,7 @@ export default function AppHome() {
     name: '', sport: '', gradYear: '', email: '', phone: '', showPhone: false, school: '', schoolCity: '', schoolState: '',
     position: '', height: '', gpa: '', ncaaId: '', showNcaaPublicly: false, bio: '',
     instagram: '', twitter: '', facebook: '',
-    weight: '', jerseyNumber: '', clubTeam: '', clubCoach: '', testScores: '',
+    weight: '', jerseyNumber: '', clubTeam: '', clubCoach: '', hsCoach: '', testScores: '',
     intendedMajor: '', keyStats: '', parentContact: '', stats: {},
   });
   const [role, setRole] = useState(null);
@@ -759,6 +759,7 @@ export default function AppHome() {
         jerseyNumber: p?.jersey_number || '',
         clubTeam: p?.club_team || '',
         clubCoach: p?.club_coach || '',
+        hsCoach: p?.hs_coach || '',
         testScores: p?.test_scores || '',
         intendedMajor: p?.intended_major || '',
         keyStats: p?.key_stats || '',
@@ -2545,6 +2546,7 @@ export default function AppHome() {
         jersey_number: infoForm.jerseyNumber,
         club_team: infoForm.clubTeam,
         club_coach: infoForm.clubCoach,
+        hs_coach: infoForm.hsCoach,
         test_scores: infoForm.testScores,
         intended_major: infoForm.intendedMajor,
         key_stats: infoForm.keyStats,
@@ -2586,7 +2588,8 @@ export default function AppHome() {
       ['weight', 'Weight', f.weight],
       ['jerseyNumber', 'Jersey #', f.jerseyNumber],
       ['clubTeam', 'Club/AAU team', f.clubTeam],
-      ['clubCoach', 'Club coach', f.clubCoach],
+      ['clubCoach', 'Club/AAU coach', f.clubCoach],
+      ['hsCoach', 'High school coach', f.hsCoach],
       ['parentContact', 'Parent contact', f.parentContact],
       ['intendedMajor', 'Intended major', f.intendedMajor],
       ['keyStats', 'Key stats', f.keyStats],
@@ -3186,7 +3189,7 @@ export default function AppHome() {
   const hasPublicProfile = Boolean(infoForm.bio || infoForm.instagram || infoForm.twitter || infoForm.facebook);
   const hasQuestionnaireDetails = Boolean(
     infoForm.weight || infoForm.jerseyNumber || infoForm.testScores || infoForm.intendedMajor ||
-    infoForm.clubTeam || infoForm.clubCoach || infoForm.keyStats || infoForm.parentContact
+    infoForm.clubTeam || infoForm.clubCoach || infoForm.hsCoach || infoForm.keyStats || infoForm.parentContact
   );
 
   // Jump to one of the account sections. The tab has to render before the
@@ -5444,9 +5447,18 @@ export default function AppHome() {
                     <input value={infoForm.clubTeam} onChange={(e) => setInfoForm({ ...infoForm, clubTeam: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label>Club coach (name &amp; contact)</label>
+                    <label>Club / AAU coach (name &amp; contact)</label>
                     <input value={infoForm.clubCoach} onChange={(e) => setInfoForm({ ...infoForm, clubCoach: e.target.value })} />
                   </div>
+                </div>
+                {/* Its own field since Dec 10 2026 (supabase/86): families were
+                    putting both coaches in the club boxes. */}
+                <div className="field-row">
+                  <div className="field">
+                    <label>High school coach (name &amp; contact)</label>
+                    <input value={infoForm.hsCoach} onChange={(e) => setInfoForm({ ...infoForm, hsCoach: e.target.value })} />
+                  </div>
+                  <div className="field" aria-hidden="true" />
                 </div>
                 {(() => {
                   const fields = fieldsForSport(infoForm.sport);
