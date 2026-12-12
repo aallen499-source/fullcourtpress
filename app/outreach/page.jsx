@@ -67,7 +67,7 @@ where id = '${user.id}';`}
   const recent = daysAgo(3);
   const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }, { data: reads }] =
     await Promise.all([
-      admin.from('profiles').select('id, name, login_email, public_published, created_at, is_owner, role'),
+      admin.from('profiles').select('id, name, login_email, public_published, created_at, is_owner, role, free_limit_email_at'),
       admin.from('coaches').select('user_id, status'),
       admin.from('subscriptions').select('user_id, plan, status, current_period_end, updated_at'),
       admin.from('outreach_sends').select('user_id, kind, sent_at, to_email'),
@@ -123,6 +123,8 @@ where id = '${user.id}';`}
   // who are actively blocked by the thing they'd be paying to remove.
   const wall = (profiles || [])
     .filter((p) => !p.is_owner)
+    // Already got the automatic 10-coach email (supabase/90, 2026-12-11).
+    .filter((p) => !p.free_limit_email_at)
     .filter((p) => (coachCount.get(p.id) || 0) >= WALL_MIN)
     .filter((p) => !activeSub.has(p.id) && !onGift.has(p.id))
     .map((p) => {

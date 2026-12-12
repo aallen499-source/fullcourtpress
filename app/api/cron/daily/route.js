@@ -28,6 +28,7 @@ import { GET as campAlerts } from '@/app/api/cron/camp-alerts/route';
 import { GET as seasonGifts } from '@/app/api/cron/season-gifts/route';
 import { GET as referrals } from '@/app/api/cron/referrals/route';
 import { GET as planTips } from '@/app/api/cron/plan-tips/route';
+import { GET as freeLimit } from '@/app/api/cron/free-limit/route';
 import { createAdminClient } from '@/lib/supabase-admin';
 
 function isAuthorized(request) {
@@ -67,6 +68,8 @@ export async function GET(request) {
     ['challenge', challenge],
     // A week after someone pays: the paid tools they haven't tried (supabase/89).
     ['planTips', planTips],
+    // A Free list that just reached 10 coaches: one heads-up with the plans (supabase/90).
+    ['freeLimit', freeLimit],
     // Reaches people the four jobs above cannot: unconfirmed signups, who have
     // no profiles row and are therefore invisible to everything that selects
     // from it. Sends one link, once (supabase/73).
