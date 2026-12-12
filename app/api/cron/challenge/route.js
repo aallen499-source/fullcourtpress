@@ -1,4 +1,7 @@
 import { createAdminClient } from '@/lib/supabase-admin';
+import { hasPaidAccess } from '@/lib/plan-access';
+import { PLANS } from '@/lib/plans';
+import { FREE_COACH_LIMIT } from '@/lib/outreach';
 import { challengeEmail } from '@/lib/emails/challenge';
 import { ymdIn } from '@/lib/monthly-checklist';
 
@@ -79,10 +82,12 @@ export async function GET(request) {
   if (!due.length) return Response.json({ sent: 0, reason: 'nobody due' });
 
   const ids = due.map(({ p }) => p.id);
-  const [{ data: coachRows }, { data: qRows }] = await Promise.all([
+  const [{ data: coachRows }, { data: qRows }, { data: subRows }] = await Promise.all([
     admin.from('coaches').select('user_id, email, last_emailed_at, status, next_step_on').in('user_id', ids),
     admin.from('questionnaire_submissions').select('user_id').in('user_id', ids),
+    admin.from('subscriptions').select('user_id, plan, status, current_period_end').in('user_id', ids),
   ]);
+  const seasonPrice = PLANS.find((x) => x.id === 'season')?.price || '';
 
   const statsFor = (id, published) => {
     const mine = (coachRows || []).filter((c) => c.user_id === id);
@@ -118,8 +123,13 @@ export async function GET(request) {
     // reminder is marked sent too, so the only email after this is the one
     // gentle check-in four weeks later (setup-nudges). Added 2026-12-10.
     const quietStop = day === 3 && !stats.published && stats.schools === 0 && stats.questionnaires === 0;
+    // Day 7 only, Free plan only, and only for a family that did the week's
+    // work. Nobody who did nothing is ever shown a price (2026-12-11).
+    const earned = day === 7 && stats.published && stats.schools >= 3 && stats.emailed >= 1;
+    const onFree = !hasPaidAccess((subRows || []).find((x) => x.user_id === p.id));
     const { subject, html } = challengeEmail({
       last: quietStop,
+      upgrade: earned && onFree && seasonPrice ? { price: seasonPrice, limit: FREE_COACH_LIMIT } : null,
       parent: p.role === 'parent',
       day,
       done: isDone(day, stats),

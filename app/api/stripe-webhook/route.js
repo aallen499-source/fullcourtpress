@@ -307,6 +307,16 @@ export async function POST(request) {
           await supabaseAdmin.from('profiles').update({ role: 'coach' }).eq('id', userId);
         }
 
+        // Starts the week before the "getting the most from your plan" email
+        // (supabase/89). A failed mark only means that email doesn't go.
+        if (userId) {
+          const { error: markErr } = await supabaseAdmin
+            .from('profiles')
+            .update({ paid_started_at: new Date().toISOString(), plan_tips_sent_at: null })
+            .eq('id', userId);
+          if (markErr) console.error('Stripe webhook: paid_started_at not set:', markErr.message);
+        }
+
         await sendConfirmationEmail({ profile, planName, currentPeriodEnd });
         // A parent who paid for the athlete's account gets a short note of
         // their own; the receipt above is written to the account holder.

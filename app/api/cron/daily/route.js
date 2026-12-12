@@ -27,6 +27,7 @@ import { GET as indexNow } from '@/app/api/cron/indexnow/route';
 import { GET as campAlerts } from '@/app/api/cron/camp-alerts/route';
 import { GET as seasonGifts } from '@/app/api/cron/season-gifts/route';
 import { GET as referrals } from '@/app/api/cron/referrals/route';
+import { GET as planTips } from '@/app/api/cron/plan-tips/route';
 import { createAdminClient } from '@/lib/supabase-admin';
 
 function isAuthorized(request) {
@@ -64,6 +65,8 @@ export async function GET(request) {
     ['firstEmail', firstEmail],
     // Last, so the two nudges above have already skipped anyone mid-week.
     ['challenge', challenge],
+    // A week after someone pays: the paid tools they haven't tried (supabase/89).
+    ['planTips', planTips],
     // Reaches people the four jobs above cannot: unconfirmed signups, who have
     // no profiles row and are therefore invisible to everything that selects
     // from it. Sends one link, once (supabase/73).
