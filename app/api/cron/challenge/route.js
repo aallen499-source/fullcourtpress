@@ -82,9 +82,11 @@ export async function GET(request) {
   if (!due.length) return Response.json({ sent: 0, reason: 'nobody due' });
 
   const ids = due.map(({ p }) => p.id);
-  const [{ data: coachRows }, { data: qRows }, { data: subRows }] = await Promise.all([
-    admin.from('coaches').select('user_id, email, last_emailed_at, status, next_step_on').in('user_id', ids),
-    admin.from('questionnaire_submissions').select('user_id').in('user_id', ids),
+  // Questionnaires are the 📋 on roster rows (coaches.questionnaire_submitted_at).
+  // Until 2026-12-12 this counted questionnaire_submissions, which is links
+  // sent in for the shared finder, so day 4 never showed as done.
+  const [{ data: coachRows }, { data: subRows }] = await Promise.all([
+    admin.from('coaches').select('user_id, email, last_emailed_at, status, next_step_on, questionnaire_submitted_at').in('user_id', ids),
     admin.from('subscriptions').select('user_id, plan, status, current_period_end').in('user_id', ids),
   ]);
   const seasonPrice = PLANS.find((x) => x.id === 'season')?.price || '';
@@ -95,7 +97,7 @@ export async function GET(request) {
       published: !!published,
       schools: mine.length,
       addresses: mine.filter((c) => (c.email || '').trim()).length,
-      questionnaires: (qRows || []).filter((q) => q.user_id === id).length,
+      questionnaires: mine.filter((c) => c.questionnaire_submitted_at).length,
       emailed: mine.filter((c) => c.last_emailed_at || (c.status && c.status !== 'not_contacted')).length,
       nextSteps: mine.filter((c) => c.next_step_on).length,
     };

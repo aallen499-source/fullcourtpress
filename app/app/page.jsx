@@ -18,6 +18,7 @@ import { SCHOOL_STATES } from '@/lib/college-states';
 import { QUESTIONNAIRES } from '@/lib/questionnaires';
 import { isShowcase, isListable, namedPrograms } from '@/lib/showcases';
 import { listMatches, schoolKey, genderOfText, athleteGenderFrom } from '@/lib/list-matches';
+import { matchQuestionnaire } from '@/lib/questionnaire-match';
 import CoachSuggestion from './CoachSuggestion';
 import QuestionnaireKit from './QuestionnaireKit';
 import ImportRoster from './ImportRoster';
@@ -1087,37 +1088,10 @@ export default function AppHome() {
   // dropping only filler words (not "state" — that distinguishes real schools).
   // No match rather than a risky one, so nobody's sent to the wrong form.
   function findQuestionnaire(school, sport) {
-    if (!school) return null;
-    const ns = schoolKey(school);
-    if (!ns) return null;
-    // Search everything the finder shows — the curated file AND links approved
-    // into the shared set. Searching only the static file meant a questionnaire
-    // added via SQL never linked from the roster.
-    //
-    // schoolKey rather than normSchool: it knows the short names the College
-    // Finder writes, so "McNeese" and "Oregon Tech (Oregon Institute of
-    // Technology)" reach forms filed under their official names.
-    const hits = allQuestionnaires.filter((r) => schoolKey(r[0]) === ns);
-    if (hits.length === 0) return null;
-    // A basketball row must link a basketball form. This used to fall back to
-    // the school's first form of any sport, so a basketball coach could show a
-    // football questionnaire — worse than showing nothing.
-    const sp = (sport || '').toLowerCase();
-    const bySport = sp
-      ? hits.filter((r) => sp.includes(r[4].toLowerCase()) || r[4].toLowerCase().includes(sp))
-      : hits;
-    if (bySport.length === 0) return null;
-    // Men's or women's: from the row ("Women's Soccer"), else from the camps
-    // this athlete tracks. Where it still can't be told and the school has both,
-    // no link — handing a boy the women's form is the error this avoids.
-    const gender = genderOfText(sport) || athleteGender;
-    const shared = bySport.find((r) => r[3] === 'Both');
-    if (gender) {
-      return bySport.find((r) => r[3].toLowerCase() === gender) || shared || null;
-    }
-    const genders = new Set(bySport.map((r) => r[3]).filter((g) => g !== 'Both'));
-    if (genders.size > 1) return shared || null;
-    return bySport[0];
+    // Search everything the finder shows: the curated file AND links approved
+    // into the shared set. Rules in lib/questionnaire-match.js, shared with the
+    // second first-email nudge.
+    return matchQuestionnaire(allQuestionnaires, school, sport, athleteGender);
   }
 
   // From the Questionnaire finder: open the form, then offer to log it on the

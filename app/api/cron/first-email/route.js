@@ -3,6 +3,8 @@ import { firstEmailNudge } from '@/lib/emails/first-email';
 import { ymdIn } from '@/lib/monthly-checklist';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 import { chooseFirstEmailTarget, hasContactedAnyone } from '@/lib/first-email-target';
+import { getAllQuestionnaires } from '@/lib/questionnaire-directory';
+import { questionnaireToSuggest } from '@/lib/questionnaire-match';
 
 // Two nudges towards the first coach email, then silence (supabase/66):
 //   1. two calendar days after the profile was published
@@ -82,8 +84,10 @@ export async function GET(request) {
 
   const { data: coachRows } = await admin
     .from('coaches')
-    .select('id, user_id, name, school, level, email, last_emailed_at, status, tier')
+    .select('id, user_id, name, school, level, email, last_emailed_at, status, tier, sport, questionnaire_submitted_at')
     .in('user_id', candidates.map((p) => p.id));
+  // Only the second nudge offers a questionnaire, so only load them then.
+  const qRows = candidates.some((p) => p.first_email_nudge1_at) ? await getAllQuestionnaires(admin) : [];
 
   const byUser = new Map();
   for (const c of coachRows || []) {
@@ -162,6 +166,7 @@ export async function GET(request) {
     }
 
     const which = p.first_email_nudge1_at ? 2 : 1;
+    const questionnaire = which === 2 ? questionnaireToSuggest(qRows, mine, { profileSport: p.sport || '', prefer: school }) : null;
     const { subject, html } = firstEmailNudge({
       parent: p.role === 'parent',
       which,
@@ -175,6 +180,7 @@ export async function GET(request) {
       strandedSchool,
       strandedUrl,
       unsubscribeUrl: `${SITE}/unsubscribe?t=${p.unsubscribe_token}&type=updates`,
+      questionnaire,
     });
 
     try {
