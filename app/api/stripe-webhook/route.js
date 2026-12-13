@@ -1,3 +1,4 @@
+import { planLabel } from '@/lib/plans';
 import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { subscriptionConfirmationEmail } from '@/lib/emails/subscription-confirmation';
@@ -115,7 +116,7 @@ async function sendPayerNote({ to, profile, planName }) {
   try {
     const { subject, html } = parentPaidEmail({
       firstName: (profile.name || '').trim().split(/\s+/)[0] || '',
-      planName,
+      planName: planLabel(planName),
     });
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -145,7 +146,7 @@ async function sendConfirmationEmail({ profile, planName, currentPeriodEnd }) {
   try {
     const { subject, html } = subscriptionConfirmationEmail({
       firstName: (profile.name || '').trim().split(/\s+/)[0] || '',
-      planName,
+      planName: planLabel(planName),
       currentPeriodEnd,
       loginEmail: profile.login_email,
     });

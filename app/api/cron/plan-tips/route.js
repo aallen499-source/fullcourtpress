@@ -8,6 +8,7 @@
 //   camps         no camp saved on the Camps tab
 //   clips         no film with a share link
 // Nothing untried means nothing to say: marked sent, no email.
+import { planLabel } from '@/lib/plans';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { hasPaidPlan, isFixedTerm } from '@/lib/plan-access';
 import { planTipsEmail } from '@/lib/emails/plan-tips';
@@ -76,7 +77,7 @@ export async function GET(request) {
     const { subject, html } = planTipsEmail({
       firstName: String(p.name || '').trim().split(/\s+/)[0] || '',
       parent: p.role === 'parent',
-      planName: sub.plan || 'plan',
+      planName: planLabel(sub.plan) || 'plan',
       endsOn: isFixedTerm(sub.plan) && sub.current_period_end ? String(sub.current_period_end).slice(0, 10) : '',
       unused,
     });

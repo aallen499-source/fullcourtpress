@@ -85,7 +85,7 @@ ok('empty stays empty', cleanReply('   ') === '');
 console.log('reply helper: plan facts');
 const giftPlan = planFacts(sub, { createdAt: '2026-11-20T00:00:00Z', now: at('2026-12-15T14:00:00Z') });
 ok('a gift says when it ends and what comes after', giftPlan.giftEnds === 'Monday, December 21' && /everything they added stays/.test(giftPlan.afterTheGift));
-ok('prices come from lib/plans.js', giftPlan.prices.join(' | ') === 'Athlete: $79 per year, cancel any time | Athlete Monthly: $12 per month, cancel any time | Season Pass: $39 once for 4 months, does not renew', giftPlan.prices.join(' | '));
+ok('prices come from lib/plans.js', giftPlan.prices.join(' | ') === 'Athlete Yearly: $79 per year, cancel any time | Athlete Monthly: $12 per month, cancel any time | Season Pass: $39 once for 4 months, does not renew', giftPlan.prices.join(' | '));
 ok('Coach Finder is listed for a newer account', giftPlan.fullPlanAdds.includes('Coach Finder'));
 ok('not for an account that keeps it', !planFacts(null, { createdAt: '2026-10-01T00:00:00Z' }).fullPlanAdds.includes('Coach Finder'));
 ok('an ended gift is Free', /^Free plan/.test(planFacts(sub, { now: at('2026-12-23T00:00:00Z') }).now));

@@ -1,3 +1,4 @@
+import { planLabel } from '@/lib/plans';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { isFreeGrant, GIFT_REMINDER_DAYS } from '@/lib/plan-access';
 import { giftEndingEmail } from '@/lib/emails/gift-ending';
@@ -50,9 +51,9 @@ function emailFor(plan, endDate) {
     };
   }
   return {
-    subject: `Your ${plan || 'Athlete'} plan renews ${formatted}`,
+    subject: `Your ${planLabel(plan) || 'Athlete Yearly'} plan renews ${formatted}`,
     html: `
-      <p>Just a heads up, your <b>${plan || 'Athlete'}</b> plan on RecruitGrid will automatically renew on
+      <p>Just a heads up, your <b>${planLabel(plan) || 'Athlete Yearly'}</b> plan on RecruitGrid will automatically renew on
       <b>${formatted}</b>.</p>
       <p>Nothing to do if that's what you want. If you'd rather cancel or make changes first, head to
       <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → My Info → Manage Billing.</p>

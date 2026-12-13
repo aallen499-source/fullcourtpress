@@ -26,7 +26,7 @@ import UpgradePrompt from './UpgradePrompt';
 import { normSchool } from '@/lib/roster-import';
 import { fieldsForSport, statLine, TRACK_PAIRS, sportKey } from '@/lib/stat-fields';
 import { getEmbedUrl, isUploadedVideoUrl, generateShareId } from '@/lib/video-embed';
-import { PLANS, STRIPE_LINKS } from '@/lib/plans';
+import { PLANS, STRIPE_LINKS, planLabel } from '@/lib/plans';
 import { hasPaidAccess, isGiftPlan, isInvitePlan, isFixedTerm } from '@/lib/plan-access';
 import { checkoutUrl, maskEmail } from '@/lib/checkout-link';
 import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } from '@/lib/monthly-checklist';
@@ -3158,7 +3158,7 @@ export default function AppHome() {
     });
   })();
   const planBadgeText = isPaid
-    ? `${subscription.plan || 'Paid'}${planEndsLabel ? ` · ends ${planEndsLabel}` : ''}`
+    ? `${planLabel(subscription.plan) || 'Paid'}${planEndsLabel ? ` · ends ${planEndsLabel}` : ''}`
     : 'Free plan · Upgrade';
 
   // A section opens itself when it already holds something, so nothing anyone
@@ -3636,7 +3636,7 @@ export default function AppHome() {
               style={{ position: 'absolute', top: '100%', left: 0, marginTop: 8, zIndex: 200, minWidth: 268, background: '#fff', border: '1px solid var(--line)', borderRadius: 11, boxShadow: '0 12px 34px rgba(0,0,0,.18)', padding: 7 }}
             >
               <button type="button" className="menu-item" onClick={() => { setActiveTab('plans'); setAccountMenuOpen(false); }}>
-                Plans &amp; billing<span className="menu-note">{isPaid ? subscription.plan || 'Paid' : 'Free'}</span>
+                Plans &amp; billing<span className="menu-note">{isPaid ? planLabel(subscription.plan) || 'Paid' : 'Free'}</span>
               </button>
               {role !== 'coach' && (
                 <button type="button" className="menu-item" onClick={() => { setActiveTab('team'); setAccountMenuOpen(false); }}>
@@ -6038,7 +6038,7 @@ export default function AppHome() {
 
           {(isInvite || noBilling) && (
             <div className="migrate-prompt util-card" style={{ marginTop: 26 }}>
-              <h2 style={{ fontSize: 16 }}>{isInvite ? 'Your two weeks from a teammate invite' : `Your ${subscription?.plan || 'plan'}`}</h2>
+              <h2 style={{ fontSize: 16 }}>{isInvite ? 'Your two weeks from a teammate invite' : `Your ${planLabel(subscription?.plan) || 'plan'}`}</h2>
               <div className="hint">
                 {`You have everything in the Athlete plan until ${planEndsLabel}, with no card on file and nothing to cancel. After that the account goes back to the Free plan and keeps everything you added.`}
               </div>
