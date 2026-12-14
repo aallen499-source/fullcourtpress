@@ -49,7 +49,7 @@ ok('the subject names the day', /ends Monday, December 21$/.test(a.subject), a.s
 ok('it greets the athlete', text(a.html).includes('Hi Massimo,'));
 ok('the button is the signed upgrade link', a.html.includes(`href="${url}"`));
 ok('it says nothing is lost', text(a.html).includes('Nothing you added goes away'));
-ok('it lists both plans with prices', text(a.html).includes('$39 once') && text(a.html).includes('$79 for the year or $12 a month'));
+ok('it lists every plan with its price', text(a.html).includes('$39 once') && ['Athlete Yearly', '$79 a year', 'Athlete Monthly', '$12 a month'].every((x) => text(a.html).includes(x)));
 ok('no em or en dashes', !/[–—]/.test(text(a.html) + a.subject));
 ok('Coach Finder goes when the gift ends', text(a.html).includes('use Coach Finder'));
 const g = giftEndingEmail({ firstName: 'Jade', endsOn: future, upgradeUrl: url, keepsFinder: true });
