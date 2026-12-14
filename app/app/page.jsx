@@ -36,7 +36,7 @@ import { schoolKeys } from '@/lib/coach-finder';
 import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom } from '@/lib/landing-school';
 import { touchForSignup } from '@/lib/first-touch';
 import XReplies from './XReplies';
-import { X_FOLLOWUP } from '@/lib/x-replies';
+import { X_EMAILS } from '@/lib/x-replies';
 
 const TABS = [
   { id: 'roster', label: 'Coach Roster' },
@@ -1235,13 +1235,15 @@ export default function AppHome() {
     setComposeOpen(true);
   }
 
-  // The "left on Seen" email from Replies on X. Not a saved template, so the
-  // compose window's template picker starts empty; picking one replaces it.
-  function openXFollowUp(c) {
+  // Emails from Replies on X ("left on Seen" follow-up, thank you for the
+  // call). Not saved templates, so the compose window's picker shows "From
+  // Replies on X"; picking a saved template replaces it.
+  function openXEmail(c, kind) {
+    const t = X_EMAILS[kind] || X_EMAILS.followup;
     setComposeCoach(c);
     setComposeTemplateId(null);
-    setComposeSubject(fillMergeTags(X_FOLLOWUP.subject, c, profileForTags(c)));
-    setComposeBody(fillMergeTags(X_FOLLOWUP.body, c, profileForTags(c)));
+    setComposeSubject(fillMergeTags(t.subject, c, profileForTags(c)));
+    setComposeBody(fillMergeTags(t.body, c, profileForTags(c)));
     setComposeOpen(true);
   }
 
@@ -4343,8 +4345,14 @@ export default function AppHome() {
               coaches={coaches}
               phone={infoForm.phone || ''}
               published={published}
+              athlete={{
+                name: infoForm.name || '',
+                gradPos: [infoForm.gradYear, infoForm.position].filter(Boolean).join(' '),
+                school: [infoForm.school, [infoForm.schoolCity, infoForm.schoolState].filter(Boolean).join(', ')].filter(Boolean).map((x, i) => (i ? `(${x})` : x)).join(' '),
+              }}
               linkFor={profileLinkFor}
-              onFollowUp={openXFollowUp}
+              onEmail={openXEmail}
+              onRemind={saveNextStep}
               onGoTo={(tab) => goToTab(tab)}
             />
           )}
@@ -6484,8 +6492,8 @@ export default function AppHome() {
             <div className="field">
               <label>Template</label>
               <select value={composeTemplateId || ''} onChange={(e) => onComposeTemplateChange(e.target.value)}>
-                {/* Only the Replies on X follow-up opens without a saved template. */}
-                {!composeTemplateId && <option value="">Following up from X</option>}
+                {/* Only the Replies on X emails open without a saved template. */}
+                {!composeTemplateId && <option value="">From Replies on X</option>}
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
