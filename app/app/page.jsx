@@ -35,6 +35,8 @@ import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender,
 import { schoolKeys } from '@/lib/coach-finder';
 import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom } from '@/lib/landing-school';
 import { touchForSignup } from '@/lib/first-touch';
+import XReplies from './XReplies';
+import { X_FOLLOWUP } from '@/lib/x-replies';
 
 const TABS = [
   { id: 'roster', label: 'Coach Roster' },
@@ -416,6 +418,9 @@ export default function AppHome() {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeCoach, setComposeCoach] = useState(null);
   const [composeTemplateId, setComposeTemplateId] = useState(null);
+  // Email Templates tab: the athlete's email templates, or the copy-and-paste
+  // replies for a coach who messaged on X (app/app/XReplies.jsx).
+  const [templatesView, setTemplatesView] = useState('emails');
   // "Write to your coaches" — see PERSONAL_LINE_LABEL. batch is null when closed,
   // otherwise { step: 'pick' | 'write' | 'done', lane, selected, templateId,
   // queue, index, results }.
@@ -1227,6 +1232,16 @@ export default function AppHome() {
       setComposeSubject(fillMergeTags(t.subject, c, profileForTags(c)));
       setComposeBody(fillMergeTags(t.body, c, profileForTags(c)));
     }
+    setComposeOpen(true);
+  }
+
+  // The "left on Seen" email from Replies on X. Not a saved template, so the
+  // compose window's template picker starts empty; picking one replaces it.
+  function openXFollowUp(c) {
+    setComposeCoach(c);
+    setComposeTemplateId(null);
+    setComposeSubject(fillMergeTags(X_FOLLOWUP.subject, c, profileForTags(c)));
+    setComposeBody(fillMergeTags(X_FOLLOWUP.body, c, profileForTags(c)));
     setComposeOpen(true);
   }
 
@@ -4304,11 +4319,36 @@ export default function AppHome() {
         <>
           <div className="panel-head">
             <h2>Email Templates</h2>
-            <button className="btn gold" onClick={openAddTemplate}>
-              + New Template
-            </button>
+            {templatesView === 'emails' && (
+              <button className="btn gold" onClick={openAddTemplate}>
+                + New Template
+              </button>
+            )}
           </div>
-          <div className="tmpl-list">
+          <div role="tablist" aria-label="Template type" style={{ display: 'inline-flex', background: 'var(--line)', borderRadius: 8, padding: 3, marginBottom: 16 }}>
+            {[['emails', 'Emails'], ['x', 'Replies on X']].map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={templatesView === id}
+                onClick={() => setTemplatesView(id)}
+                style={{ border: 0, borderRadius: 6, padding: '7px 14px', fontSize: 13.5, fontWeight: templatesView === id ? 700 : 500, background: templatesView === id ? '#fff' : 'transparent', color: templatesView === id ? 'var(--ink)' : 'var(--sub)', boxShadow: templatesView === id ? '0 1px 2px rgba(0,0,0,.08)' : 'none', cursor: 'pointer' }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {templatesView === 'x' && (
+            <XReplies
+              coaches={coaches}
+              phone={infoForm.phone || ''}
+              published={published}
+              linkFor={profileLinkFor}
+              onFollowUp={openXFollowUp}
+              onGoTo={(tab) => goToTab(tab)}
+            />
+          )}
+          <div className="tmpl-list" style={templatesView === 'x' ? { display: 'none' } : undefined}>
             {templates.map((t) => (
               <div className={`tmpl-card${openTemplateId === t.id ? ' open' : ''}`} key={t.id}>
                 <div className="tmpl-head">
@@ -6444,6 +6484,8 @@ export default function AppHome() {
             <div className="field">
               <label>Template</label>
               <select value={composeTemplateId || ''} onChange={(e) => onComposeTemplateChange(e.target.value)}>
+                {/* Only the Replies on X follow-up opens without a saved template. */}
+                {!composeTemplateId && <option value="">Following up from X</option>}
                 {templates.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
