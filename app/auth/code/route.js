@@ -33,6 +33,7 @@ export async function POST(request) {
     return NextResponse.json({ error: tooMany ? 'too_many' : 'code_invalid' }, { status: tooMany ? 429 : 400 });
   }
 
-  await finishSignIn(supabase);
-  return NextResponse.json({ ok: true, next: safeNext(body?.next) });
+  const next = safeNext(body?.next);
+  await finishSignIn(supabase, { next });
+  return NextResponse.json({ ok: true, next });
 }

@@ -41,7 +41,7 @@ export async function GET(request) {
   if (verified) {
     // Profile row, welcome email and login_email sync: shared with the
     // typed-code sign-in in app/auth/code, so both ways behave the same.
-    await finishSignIn(supabase);
+    await finishSignIn(supabase, { next });
     return NextResponse.redirect(`${origin}${next}`);
   }
 
