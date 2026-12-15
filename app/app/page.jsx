@@ -5787,8 +5787,9 @@ export default function AppHome() {
             <div id="announce" className="migrate-prompt util-card" style={{ marginTop: 26 }}>
               <h2 style={{ fontSize: 16 }}>Owner · What&apos;s-new email</h2>
               <div className="hint" style={{ marginBottom: 12 }}>
-                Only your account sees this. This time it&apos;s the holiday Season Pass gift email. It goes to every athlete
-                account that hasn&apos;t had it and hasn&apos;t turned off update emails. Nobody gets it twice.
+                Only your account sees this. This time it&apos;s the winter break recruiting plan, for Sunday Dec 20. It goes to
+                every athlete and parent account that hasn&apos;t had it and hasn&apos;t turned off update emails, except
+                accounts from the last 7 days (they&apos;re in the daily challenge). Nobody gets it twice.
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button type="button" className="btn ghost small" disabled={!!announceState.busy} onClick={() => announce('preview')}>

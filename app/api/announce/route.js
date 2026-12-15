@@ -6,6 +6,8 @@ import { staffDirectoryFor } from '@/lib/staff-directory';
 import { sportOf } from '@/lib/staff-page-parser';
 import { genderOfText } from '@/lib/list-matches';
 import { addressStats, addressNextStep } from '@/lib/announce-addresses';
+import { winterPlanEmail } from '@/lib/emails/winter-plan';
+import { hasPaidPlan } from '@/lib/plan-access';
 
 // The owner's "what's new" send. Three modes:
 //   count   — how many accounts would get it, sending nothing
@@ -26,10 +28,16 @@ const SITE = 'https://recruitgrid.app';
 const BATCH = 100; // Resend's batch endpoint limit
 
 // The current campaign. Change this when the next announcement is written.
-// 'coach-addresses-2026-11' went out in November; the holiday Season Pass
-// gift (lib/season-gift.js, /gift) is next.
-const CAMPAIGN = 'season-gift-2026-12';
+// 'coach-addresses-2026-11' went out in November, 'season-gift-2026-12' on
+// Dec 11. The winter break plan (lib/emails/winter-plan.js) is next, for
+// Sun Dec 20.
+const CAMPAIGN = 'winter-plan-2026-12';
 const GIFT_CAMPAIGN = CAMPAIGN.startsWith('season-gift');
+const WINTER_CAMPAIGN = CAMPAIGN.startsWith('winter-plan');
+// Accounts younger than this are in the daily 7-day challenge already, so the
+// winter plan skips them rather than stacking a second plan on top.
+const NEW_ACCOUNT_DAYS = 7;
+const CONTACTED = ['contacted', 'followup', 'responded', 'committed'];
 
 // profiles.login_email is kept in step with the sign-in address at sign-in
 // (auth/callback), so accounts that haven't signed in since that was added can
@@ -46,6 +54,29 @@ async function authEmails(admin) {
 }
 
 async function accountsWithSteps(admin, ids, emails) {
+  if (WINTER_CAMPAIGN) {
+    // One email per account with its own starting point: schools on the list
+    // and coaches emailed. Nothing about where they came from.
+    const [{ data: profiles }, { data: coaches }, { data: subs }] = await Promise.all([
+      admin.from('profiles').select('id, name, login_email, role, unsubscribe_token').in('id', ids),
+      admin.from('coaches').select('user_id, school, status, last_emailed_at').in('user_id', ids),
+      admin.from('subscriptions').select('user_id, status, plan, current_period_end').in('user_id', ids),
+    ]);
+    return (profiles || []).map((p) => {
+      const mine = (coaches || []).filter((c) => c.user_id === p.id);
+      const { subject, html } = winterPlanEmail({
+        firstName: String(p.name || '').trim().split(/\s+/)[0] || '',
+        parent: p.role === 'parent',
+        coaches: mine.length,
+        schools: new Set(mine.map((c) => String(c.school || '').trim().toLowerCase()).filter(Boolean)).size,
+        emailed: mine.filter((c) => c.last_emailed_at || CONTACTED.includes(c.status)).length,
+        // Gifts end Dec 21, so only paid plans get "add 5" past the Free 10.
+        paid: (subs || []).some((s) => s.user_id === p.id && hasPaidPlan(s)),
+        unsubscribeUrl: `${SITE}/unsubscribe?t=${p.unsubscribe_token}&type=updates`,
+      });
+      return { p, to: emails.get(p.id) || p.login_email, subject, html, stats: null };
+    });
+  }
   if (GIFT_CAMPAIGN) {
     // The same email for everyone, by name: no roster lookups needed.
     const { data: profiles } = await admin.from('profiles').select('id, name, login_email, role, unsubscribe_token').in('id', ids);
@@ -129,13 +160,15 @@ export async function POST(request) {
 
   const emails = await authEmails(admin);
   const [{ data: all, error }, { data: already }] = await Promise.all([
-    admin.from('profiles').select('id, role, login_email').neq('email_product_updates', false).eq('is_owner', false),
+    admin.from('profiles').select('id, role, login_email, created_at').neq('email_product_updates', false).eq('is_owner', false),
     admin.from('announcement_sends').select('user_id').eq('campaign', CAMPAIGN),
   ]);
   if (error) return Response.json({ error: error.message }, { status: 500 });
   const had = new Set((already || []).map((r) => r.user_id));
+  const newSince = Date.now() - NEW_ACCOUNT_DAYS * 86400000;
   const ids = (all || [])
     .filter((p) => p.role !== 'coach' && !had.has(p.id) && (emails.get(p.id) || p.login_email))
+    .filter((p) => !WINTER_CAMPAIGN || !(Date.parse(p.created_at) > newSince))
     .map((p) => p.id);
 
   if (mode === 'count') return Response.json({ ok: true, count: ids.length, campaign: CAMPAIGN });
