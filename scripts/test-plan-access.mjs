@@ -62,3 +62,11 @@ if (failures) {
   process.exit(1);
 }
 console.log('plan access: all good');
+
+{
+  const { giftEndingEmail: g } = await import('../lib/emails/gift-ending.js');
+  const dec21 = g({ firstName: 'A', endsOn: '2026-12-22T02:03:00Z', upgradeUrl: '#' });
+  const dec28 = g({ firstName: 'A', endsOn: '2026-12-29T02:03:00Z', upgradeUrl: '#' });
+  ok('a gift ending Dec 21 offers a finals week', dec21.html.includes('Busy with finals'));
+  ok('an extended gift ending Dec 28 does not', !dec28.html.includes('Busy with finals'));
+}

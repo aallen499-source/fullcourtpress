@@ -24,6 +24,7 @@ async function sendReminderEmail(to, subject, html) {
     },
     body: JSON.stringify({
       from: 'RecruitGrid <notifications@recruitgrid.app>',
+      reply_to: 'info@recruitgrid.app',
       to,
       subject,
       html,
