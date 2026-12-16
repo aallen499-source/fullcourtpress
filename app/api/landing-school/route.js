@@ -29,7 +29,7 @@ export async function GET(request) {
     school: {
       name,
       level: entry?.level || dir?.level || '',
-      page: entry ? `/questionnaires/school/${qSlug}` : '',
+      page: entry ? `/questionnaires/school/${entry.slug}` : '',
       forms: (entry?.rows || []).map((r) => ({ sport: r[4], gender: r[3] || 'Both', url: r[5] })),
     },
   }, { headers: { 'Cache-Control': 'public, max-age=3600' } });

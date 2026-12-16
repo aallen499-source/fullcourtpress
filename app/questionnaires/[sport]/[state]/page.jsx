@@ -19,6 +19,7 @@ import {
   levelFromSlug,
   rowsForLevel,
   levelIndex,
+  schoolSlug,
 } from '@/lib/questionnaire-directory';
 
 // Public, indexable, and revalidated rather than static: approving a
@@ -207,7 +208,7 @@ export default async function StateSportQuestionnaires({ params }) {
                   indexing, a page reachable only from a sitemap reads as
                   something nobody thought was worth linking to. */}
               <div style={{ fontWeight: 700, fontSize: 15 }}>
-                <Link href={`/questionnaires/school/${slugify(school)}`} style={{ color: 'inherit' }}>
+                <Link href={`/questionnaires/school/${schoolSlug(school)}`} style={{ color: 'inherit' }}>
                   {school}
                 </Link>
               </div>
@@ -216,14 +217,14 @@ export default async function StateSportQuestionnaires({ params }) {
               </div>
             </div>
             <div className="q-actions">
-              <TrackLink slug={slugify(school)} title={`Track ${school} on your RecruitGrid list`} />
+              <TrackLink slug={schoolSlug(school)} title={`Track ${school} on your RecruitGrid list`} />
               <a
                 className="btn ghost small"
                 style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                data-qform={slugify(school)}
+                data-qform={schoolSlug(school)}
                 data-qname={school}
               >
                 Open form ↗

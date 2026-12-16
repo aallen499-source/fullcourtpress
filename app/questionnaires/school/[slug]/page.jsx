@@ -6,7 +6,7 @@ import ReadNext from '@/app/ReadNext';
 import { permanentRedirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import {
-  REGION_NAMES, slugify, getAllQuestionnaires, schoolIndex, teamLabel,
+  REGION_NAMES, slugify, getAllQuestionnaires, schoolIndex, teamLabel, schoolSlug,
 } from '@/lib/questionnaire-directory';
 import { staffDirectoryBySlug } from '@/lib/staff-directory';
 import { coachSlugForQuestionnairePage } from '@/lib/school-aliases';
@@ -62,7 +62,7 @@ async function loadUncached(slug) {
       .select('school, camp_name, date, city, state, division, cost, source_url, sport')
       .gte('date', today)
       .order('date');
-    camps = (data || []).filter((c) => slugify(c.school) === slug);
+    camps = (data || []).filter((c) => schoolSlug(c.school) === school.slug);
   } catch {
     camps = [];
   }
@@ -70,7 +70,7 @@ async function loadUncached(slug) {
   // Same state, for the "other schools" links. Capped — a list of 40 links is
   // navigation nobody uses and dilutes the ones that matter.
   const siblings = Object.values(index)
-    .filter((s) => s.state === school.state && s.slug !== slug)
+    .filter((s) => s.state === school.state && s.slug !== school.slug)
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, 24);
 
@@ -167,6 +167,8 @@ export default async function SchoolQuestionnaires({ params }) {
   // visitor: send them to the directory, which is what they wanted, and tell
   // Google the page moved rather than leaving a dead end.
   if (!data) permanentRedirect('/questionnaires');
+  // A second spelling of a school that now lives on one page (Dec 16 2026).
+  if (data.school.slug && data.school.slug !== slug) permanentRedirect(`/questionnaires/school/${data.school.slug}`);
   const { school, camps, siblings } = data;
   // Sports this school has been checked for and confirmed not to publish a
   // form. A gap and a deliberate absence look identical in a list and mean

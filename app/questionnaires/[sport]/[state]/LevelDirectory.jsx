@@ -3,7 +3,7 @@ import TrackLink from '../../TrackLink';
 import ReadNext from '@/app/ReadNext';
 import TrackStrip from '../../TrackStrip';
 import ReturnNote from '../../ReturnNote';
-import { REGION_NAMES, slugify, teamLabel } from '@/lib/questionnaire-directory';
+import { REGION_NAMES, slugify, teamLabel, schoolSlug } from '@/lib/questionnaire-directory';
 
 // /questionnaires/<level>/<sport> — every D3 basketball questionnaire, every
 // NAIA soccer one, and so on. Rendered from the same route as the sport/state
@@ -103,19 +103,19 @@ export default function LevelDirectory({ level, sport, sportSlug, rows, index })
               >
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>
-                    <Link href={`/questionnaires/school/${slugify(school)}`} style={{ color: 'inherit' }}>
+                    <Link href={`/questionnaires/school/${schoolSlug(school)}`} style={{ color: 'inherit' }}>
                       {school}
                     </Link>
                   </div>
                   <div style={{ fontSize: 12.5, color: 'var(--sub)' }}>{teamLabel(gender)}</div>
                 </div>
                 <div className="q-actions">
-                  <TrackLink slug={slugify(school)} title={`Track ${school} on your RecruitGrid list`} />
+                  <TrackLink slug={schoolSlug(school)} title={`Track ${school} on your RecruitGrid list`} />
                   <a
                     className="btn ghost small"
                     style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
                     href={url}
-                    data-qform={slugify(school)}
+                    data-qform={schoolSlug(school)}
                     data-qname={school}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
