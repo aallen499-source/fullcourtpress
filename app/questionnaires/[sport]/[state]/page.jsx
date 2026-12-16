@@ -3,6 +3,7 @@ import Link from 'next/link';
 import TrackLink from '../../TrackLink';
 import ReadNext from '@/app/ReadNext';
 import TrackStrip from '../../TrackStrip';
+import ReturnNote from '../../ReturnNote';
 import { permanentRedirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import LevelDirectory from './LevelDirectory';
@@ -191,6 +192,7 @@ export default async function StateSportQuestionnaires({ params }) {
       </p>
 
       <TrackStrip />
+      <ReturnNote />
 
       <div style={{ display: 'grid', gap: 0, borderTop: '1px solid var(--line)', marginBottom: 26 }}>
         {rows.map(([school, , level, gender, , url]) => (
@@ -221,6 +223,8 @@ export default async function StateSportQuestionnaires({ params }) {
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
+                data-qform={slugify(school)}
+                data-qname={school}
               >
                 Open form ↗
               </a>

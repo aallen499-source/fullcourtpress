@@ -244,6 +244,8 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
       }
       if (step === 5 && action !== 'skip') {
         const picked = schools.filter((r) => r.school.trim().length >= 2);
+        const landingForm = landing?.sent ? landingLinkFor(landing, f.sport, gender) : null;
+        const landingFormUrl = landingForm?.external ? landingForm.href : '';
         const rows = picked.map((r) => {
           const s = !declined[rowKey(r)] && suggestionFor(r);
           return {
@@ -255,6 +257,8 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
             tier: r.tier,
             sport: f.sport,
             status: 'not_contacted',
+            // Saved from a questionnaire page's return note as sent (Dec 14 2026).
+            ...(r.landing && landing?.sent ? { questionnaire_submitted_at: new Date().toISOString(), ...(landingFormUrl ? { questionnaire_url: landingFormUrl } : {}) } : {}),
           };
         });
         if (rows.length) {
@@ -498,10 +502,10 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                   {dir ? 'Coaching staff ↗' : 'Search for the coaching staff ↗'}
                 </a>
               );
-              const landingLink = r.landing ? landingLinkFor(landing, f.sport, gender) : null;
+              const landingLink = r.landing && !landing?.sent ? landingLinkFor(landing, f.sport, gender) : null;
               return (
                 <div key={i} className={r.landing ? 'setup-school setup-school-landing' : 'setup-school'}>
-                  {r.landing && <div className="setup-landing-tag">You were looking at this one</div>}
+                  {r.landing && <div className="setup-landing-tag">{landing?.sent ? 'Questionnaire sent \u2713' : 'You were looking at this one'}</div>}
                   <input
                     autoFocus={i === 0}
                     value={r.school}

@@ -3795,3 +3795,23 @@ body:has([class*="__coachView"]) {
   --chalk: #faf7f1;
   --background: #faf7f1;
 }
+
+/* "Did you send it?" note on the questionnaire pages (ReturnNote.jsx, Dec 14 2026). */
+.qnote { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(640px, calc(100% - 24px)); z-index: 60;
+  background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(27, 26, 23, 0.16); padding: 16px 18px 14px; font-size: 0.9375rem; line-height: 1.5; color: var(--ink);
+  animation: qnote-in 0.25s ease-out; }
+@keyframes qnote-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.qnote h3 { margin: 0 28px 4px 0; font-family: var(--serif, Newsreader, Georgia, serif); font-weight: 500; font-size: 1.25rem; line-height: 1.25; }
+.qnote p { margin: 0 0 12px; color: var(--sub); }
+.qnote-x { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: var(--sub); font-size: 22px; line-height: 1; padding: 4px 6px; cursor: pointer; }
+.qnote-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.qnote-later { background: none; border: 0; padding: 0; color: var(--ink); font: inherit; font-size: 0.8125rem; text-decoration: underline; cursor: pointer; }
+.qnote-fine { color: var(--sub); font-size: 0.75rem; margin-left: auto; }
+@media (max-width: 560px) {
+  .qnote { bottom: 0; left: 0; transform: none; width: 100%; border-radius: 12px 12px 0 0; border-left: 1px solid var(--line); border-top: 4px solid var(--gold);
+    padding-bottom: calc(14px + env(safe-area-inset-bottom)); animation-name: qnote-up; }
+  @keyframes qnote-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .qnote-fine { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .qnote { animation: none; } }

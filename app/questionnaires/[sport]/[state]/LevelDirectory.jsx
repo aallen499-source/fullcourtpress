@@ -2,6 +2,7 @@ import Link from 'next/link';
 import TrackLink from '../../TrackLink';
 import ReadNext from '@/app/ReadNext';
 import TrackStrip from '../../TrackStrip';
+import ReturnNote from '../../ReturnNote';
 import { REGION_NAMES, slugify, teamLabel } from '@/lib/questionnaire-directory';
 
 // /questionnaires/<level>/<sport> — every D3 basketball questionnaire, every
@@ -81,6 +82,7 @@ export default function LevelDirectory({ level, sport, sportSlug, rows, index })
       {/* Above "What D1 means", not below it: on a phone that paragraph
           pushes the strip off the first screen. */}
       <TrackStrip />
+      <ReturnNote />
 
       <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 22 }}>
         <b>What {level.code === 'JUCO' ? 'junior college' : level.name} means:</b> {level.blurb}
@@ -113,6 +115,8 @@ export default function LevelDirectory({ level, sport, sportSlug, rows, index })
                     className="btn ghost small"
                     style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
                     href={url}
+                    data-qform={slugify(school)}
+                    data-qname={school}
                     target="_blank"
                     rel="noopener noreferrer nofollow"
                   >

@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import Link from 'next/link';
 import TrackLink from '../../TrackLink';
+import ReturnNote from '../../ReturnNote';
 import ReadNext from '@/app/ReadNext';
 import { permanentRedirect } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
@@ -268,6 +269,7 @@ export default async function SchoolQuestionnaires({ params }) {
           all. After the dated note, which belongs with the lead. Not on a
           page with no forms: "Filling out a lot of these?" would be false. */}
       {school.rows.length > 0 && <TrackStrip />}
+      {school.rows.length > 0 && <ReturnNote />}
 
       <div style={{ borderTop: '1px solid var(--line)', marginBottom: 26 }}>
         {school.rows.map(([, , level, gender, sport, url]) => (
@@ -279,7 +281,8 @@ export default async function SchoolQuestionnaires({ params }) {
               </div>
             </div>
             <a className="btn ghost small" style={{ whiteSpace: 'nowrap', textDecoration: 'none' }}
-               href={url} target="_blank" rel="noopener noreferrer nofollow">
+               href={url} target="_blank" rel="noopener noreferrer nofollow"
+               data-qform={slug} data-qname={school.name}>
               Open form ↗
             </a>
           </div>

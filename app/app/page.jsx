@@ -33,7 +33,7 @@ import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } 
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender, finderSportForProfile, mergeFinderRows, filterFinderRows, divisionChips } from '@/lib/college-finder';
 import { schoolKeys } from '@/lib/coach-finder';
-import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom } from '@/lib/landing-school';
+import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom, questionnaireSent } from '@/lib/landing-school';
 import { touchForSignup } from '@/lib/first-touch';
 import XReplies from './XReplies';
 import { X_EMAILS } from '@/lib/x-replies';
@@ -2386,7 +2386,9 @@ export default function AppHome() {
           try { hidden = localStorage.getItem('rg-landing-hidden') === at.slug; } catch { /* no storage */ }
         }
         setLandingHidden(hidden);
-        setLandingSchool({ ...d.school, slug: at.slug, tracked: Boolean(tracked) });
+        // "Yes, save it" on a questionnaire page's return note (Dec 14 2026):
+        // this browser said the form was sent, so it goes on the list as sent.
+        setLandingSchool({ ...d.school, slug: at.slug, tracked: Boolean(tracked), sent: Boolean(tracked) && questionnaireSent(at.slug) });
       })
       .catch(() => {});
     return () => { live = false; };
@@ -2424,6 +2426,12 @@ export default function AppHome() {
     setLandingHidden(true);
   }
 
+  // The questionnaire columns for a school saved from the return note.
+  function sentQuestionnaire(school) {
+    const link = landingLinkFor(school, infoForm.sport, athleteGender);
+    return { questionnaire_submitted_at: new Date().toISOString(), ...(link?.external ? { questionnaire_url: link.href } : {}) };
+  }
+
   async function addLandingSchool() {
     if (!landingSchool || landingBusy) return;
     setLandingBusy(true);
@@ -2438,6 +2446,7 @@ export default function AppHome() {
         tier: 'target',
         sport: infoForm.sport || null,
         status: 'not_contacted',
+        ...(landingSchool.sent ? sentQuestionnaire(landingSchool) : {}),
       })
       .select()
       .single();
@@ -3994,14 +4003,16 @@ export default function AppHome() {
               <div className="landing-strip">
                 <div className="landing-strip-text">
                   <b>{landingSchool.tracked ? `Track ${landingSchool.name}?` : `You found us looking at ${landingSchool.name}.`}</b>
-                  {landingSchool.tracked
+                  {landingSchool.sent
+                    ? ' Add it to your list with its questionnaire marked sent.'
+                    : landingSchool.tracked
                     ? (link ? ' Add it to your list, and fill out their questionnaire while you\u2019re here.' : ' Add it to your list.')
                     : (link ? ' Start your list with it, and fill out their questionnaire while you\u2019re here.' : ' Start your list with it.')}
                 </div>
                 <button type="button" className="btn ghost small" onClick={addLandingSchool} disabled={landingBusy}>
                   {landingBusy ? 'Adding…' : `Add ${landingSchool.name}`}
                 </button>
-                {link && (
+                {link && !landingSchool.sent && (
                   <a className="staff-link" href={link.href} {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                     {`${link.label} \u2197`}
                   </a>
