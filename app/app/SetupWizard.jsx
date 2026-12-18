@@ -5,6 +5,7 @@ import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
 import { STATE_NAMES } from '@/lib/questionnaire-directory';
 import { genderOfText } from '@/lib/list-matches';
 import { landingLinkFor } from '@/lib/landing-school';
+import { track } from '@vercel/analytics';
 
 // Three minutes from sign-in to coach-ready.
 //
@@ -157,6 +158,45 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
     }, 450);
     return () => clearTimeout(t);
   }, [step, schools, f.sport, gender]);
+
+  // Schools to tap and names to type against (lib/school-picks.js, Dec 18
+  // 2026). This step used to be blank boxes, and 11 of the 23 people who never
+  // added a school in 30 days left right here, one step after publishing.
+  const [picks, setPicks] = useState({ key: '', picks: [], names: [] });
+  const picksKey = `${f.sport}|${gender}|${f.schoolState}`;
+  useEffect(() => {
+    if (step !== 5 || !f.sport || picks.key === picksKey) return undefined;
+    let live = true;
+    const qs = new URLSearchParams({ sport: f.sport, gender, state: f.schoolState || '' });
+    fetch(`/api/school-picks?${qs}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (live && data) setPicks({ key: picksKey, picks: data.picks || [], names: data.names || [] }); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [step, f.sport, gender, f.schoolState, picksKey, picks.key]);
+  const levelOfName = (name) => {
+    const n = name.trim().toLowerCase();
+    const hit = n && picks.names.find((x) => x[0].toLowerCase() === n);
+    return hit && LEVELS.includes(hit[1]) ? hit[1] : '';
+  };
+  const onList = (name) => schools.some((r) => r.school.trim().toLowerCase() === name.toLowerCase());
+  // A tapped school goes in the first empty box, or a new row if none is empty.
+  const addPick = (p) => {
+    if (onList(p.name)) return;
+    setSchools((all) => {
+      const level = LEVELS.includes(p.level) ? p.level : 'D2';
+      const i = all.findIndex((r) => !r.school.trim());
+      if (i >= 0) return all.map((r, j) => (j === i ? { ...r, school: p.name, level, landing: false } : r));
+      if (all.length >= maxRows) return all;
+      return [...all, { school: p.name, level, tier: 'target' }];
+    });
+  };
+
+  // Which screens people reach, as a Vercel Analytics event, so the next time
+  // setup leaks it shows where without guessing from saved data.
+  useEffect(() => {
+    try { track('Setup step', { step: String(step) }); } catch { /* analytics is never worth an error */ }
+  }, [step]);
 
   const suggestionFor = (r) => {
     const l = lookups[rowKey(r)];
@@ -479,7 +519,31 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
         {step === 5 && (
           <>
             <h3>{isParent ? `Start ${athletes} list of schools` : 'Start your list of schools'}</h3>
-            <p className="setup-lead">Most families end up with 8 to 10: a couple of dream schools, several targets and a few sure things. Start with the ones you know. You can add more any time.</p>
+            <p className="setup-lead">Most families end up with 8 to 10: a couple of dream schools, several targets and a few sure things. Not sure yet? Tap a few to start. You can change them any time.</p>
+            {picks.picks.length > 0 && (
+              <div className="setup-picks">
+                <div className="setup-picks-k">
+                  {`${STATE_NAMES[f.schoolState] || 'Nearby'} schools with ${f.sport.toLowerCase()} questionnaires`}
+                </div>
+                <div className="setup-picks-list">
+                  {picks.picks.map((p) => {
+                    const on = onList(p.name);
+                    const full = !on && schools.every((r) => r.school.trim()) && schools.length >= maxRows;
+                    return (
+                      <button
+                        type="button"
+                        key={p.name}
+                        className={on ? 'setup-pick on' : 'setup-pick'}
+                        disabled={on || full}
+                        onClick={() => addPick(p)}
+                      >
+                        {on ? '\u2713 ' : '+ '}{p.name}{p.level ? <span>{p.level}</span> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {quizLanes.length > 0 && (
               <div className="setup-quiz-lanes">
                 <b>From your quiz:</b>{' '}
@@ -507,9 +571,13 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                 <div key={i} className={r.landing ? 'setup-school setup-school-landing' : 'setup-school'}>
                   {r.landing && <div className="setup-landing-tag">{landing?.sent ? 'Questionnaire sent \u2713' : 'You were looking at this one'}</div>}
                   <input
-                    autoFocus={i === 0}
+                    autoFocus={i === 0 && !picks.picks.length}
                     value={r.school}
-                    onChange={(e) => setRow(i, { school: e.target.value })}
+                    list="setup-school-names"
+                    onChange={(e) => {
+                      const level = levelOfName(e.target.value);
+                      setRow(i, level ? { school: e.target.value, level } : { school: e.target.value });
+                    }}
                     placeholder={['e.g. Western Oregon University', 'Another school', 'A sure thing'][i] || 'Another school'}
                   />
                   <select value={r.level} onChange={(e) => setRow(i, { level: e.target.value })}>
@@ -558,6 +626,11 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                 <b>+ Add another school</b>
                 {freeLimit != null && <span>{coachCount + schools.length} of {freeLimit} on the Free plan</span>}
               </button>
+            )}
+            {picks.names.length > 0 && (
+              <datalist id="setup-school-names">
+                {picks.names.map(([n]) => <option key={n} value={n} />)}
+              </datalist>
             )}
             <p className="hint">We fill in a coach&apos;s address when the school&apos;s own staff page lists one, so you can write to them as soon as you finish. Untick any you&apos;d rather not use.</p>
             {(() => {

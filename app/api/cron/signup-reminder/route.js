@@ -11,9 +11,15 @@ import { signupReminderEmail } from '@/lib/emails/signup-reminder';
 // 2026-11-03, some since August, and not one of them was ever going to hear
 // from us again.
 //
-// WHY 24 HOURS, AND WHY ONLY ONCE. A day is long enough that they have had a
-// proper chance at the first email and short enough that they still remember
-// signing up. Once, because they typed an address into a box — that is not
+// WHY AN HOUR (was 24 hours until 2026-12-18). The day-later version brought
+// back 1 of 18 people. People who confirm do it in under a minute (90% within
+// 1.2 minutes, Dec 2026), so a day later the moment is long gone, and the link
+// it carried expired an hour after the 8 AM send, before most people opened
+// it. An hour later the sign-in tab is often still open, so the email also
+// carries the 6-digit code to type there. Runs hourly from vercel.json; the
+// daily cron still calls it too, which is harmless because of the claim below.
+//
+// WHY ONLY ONCE. Once, because they typed an address into a box — that is not
 // consent to a sequence, and a second chase to somebody who ignored the first
 // is how a sending domain earns complaints. The primary key on signup_reminders
 // is the user id and the row is written BEFORE the send, so even a double run
@@ -25,7 +31,7 @@ import { signupReminderEmail } from '@/lib/emails/signup-reminder';
 // 70's backfill made. The older ones are a decision for Angela to make by
 // hand, not a side effect of shipping this.
 
-const WINDOW_HOURS = 24;
+const WINDOW_HOURS = 1;
 const MAX_AGE_DAYS = 7;
 const SITE = 'https://recruitgrid.app';
 
@@ -102,6 +108,7 @@ export async function GET(request) {
     // Verifying a magiclink token confirms the address as well as signing them
     // in, which is exactly what these people never got to do.
     let signInUrl;
+    let code = '';
     try {
       const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
         type: 'magiclink',
@@ -111,6 +118,10 @@ export async function GET(request) {
       if (linkErr) throw new Error(linkErr.message);
       signInUrl = link?.properties?.action_link;
       if (!signInUrl) throw new Error('generateLink returned no action_link');
+      // The same link's code, for typing into a sign-in page that is still
+      // open (app/auth/code verifies it as type 'email'). Optional: the
+      // email reads fine without it.
+      code = /^\d{6,10}$/.test(link?.properties?.email_otp || '') ? link.properties.email_otp : '';
     } catch (e) {
       // The claim row is already written, so leaving it would silently burn
       // this person's one reminder on a send that never happened. Give it back.
@@ -121,6 +132,7 @@ export async function GET(request) {
 
     const { subject, html } = signupReminderEmail({
       signInUrl,
+      code,
       stopUrl: `${SITE}/api/signup-reminder-stop?t=${claim.stop_token}`,
     });
 

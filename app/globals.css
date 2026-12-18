@@ -3815,3 +3815,54 @@ body:has([class*="__coachView"]) {
   .qnote-fine { margin-left: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .qnote { animation: none; } }
+
+/* Schools to tap on the setup wizard's schools step (lib/school-picks.js, Dec 18 2026). */
+.setup-picks {
+  background: #fffaf0;
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
+  padding: 10px 10px 6px;
+  margin-bottom: 12px;
+}
+.setup-picks-k {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #8a6412;
+  margin-bottom: 8px;
+}
+.setup-picks-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.setup-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 11px;
+  margin-bottom: 4px;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.setup-pick span {
+  font-size: 0.6875rem;
+  color: var(--sub);
+}
+.setup-pick:hover:not(:disabled) {
+  border-color: var(--gold-dim);
+}
+.setup-pick.on {
+  background: #f3ead2;
+  border-color: var(--gold-dim);
+  color: #6b4e10;
+  cursor: default;
+}
+.setup-pick:disabled:not(.on) {
+  opacity: 0.45;
+  cursor: default;
+}
