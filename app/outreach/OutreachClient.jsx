@@ -527,6 +527,8 @@ export default function OutreachClient({ partners = null, weekly = null, weeklyR
           editable. Nothing goes out until you press send twice.
         </p>
 
+        <Partners partners={partners} />
+
         <WeeklyRead weekly={weekly} ready={weeklyReady} />
 
         <ReplyHelper
@@ -550,8 +552,6 @@ export default function OutreachClient({ partners = null, weekly = null, weeklyR
         )}
 
         <ListSection people={list} ready={listReady} limit={limit} onReply={onReply} />
-
-        <Partners partners={partners} />
 
         {gift.length > 0 && (
           <Section
