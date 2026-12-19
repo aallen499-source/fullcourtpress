@@ -74,6 +74,7 @@ export default function SiteNav() {
         <Link href="/questionnaires" className="site-nav-wide">Questionnaires</Link>
         <Link href="/quiz" className="site-nav-wide">Quiz</Link>
         <Link href="/pricing" className="site-nav-wide">Pricing</Link>
+        <Link href="/about" className="site-nav-wide">About</Link>
         {!signedIn && pathname !== '/signin' && <Link href="/signin">Sign in</Link>}
         <Link href="/app" className="btn gold small">
           {signedIn ? 'My dashboard →' : 'Start free →'}

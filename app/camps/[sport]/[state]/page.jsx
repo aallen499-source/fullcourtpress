@@ -123,7 +123,7 @@ export default async function StateSportCamps({ params }) {
           },
           // No per-camp photo exists, so this is the site card rather than a
           // picture of the camp. Honest, and it gives the rich result an image.
-          image: 'https://recruitgrid.app/og.png',
+          image: 'https://recruitgrid.app/og-2027.png',
           url: c.source_url || pageUrl,
         };
         if (c.eligibility) ev.description = c.eligibility;

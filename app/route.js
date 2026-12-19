@@ -66,7 +66,14 @@ async function campRows(supabase) {
     .order("date")
     .limit(80);
   if (error) throw error;
-  const pool = (data || []).filter((c) => !isShowcase(c) && STATE_NAMES[c.state] && c.verified_at);
+  const all = (data || []).filter((c) => !isShowcase(c) && STATE_NAMES[c.state] && c.verified_at);
+  // Lead with camps checked in the last 45 days that list a price, so the rows
+  // under "checked against each school's own page" show a recent check and a
+  // real cost. On Dec 19 two of the top three read "✓ Aug 13" and "On the
+  // school's page". Older or unpriced camps only fill in if there aren't five.
+  const fresh = Date.now() - 45 * 86400000;
+  const strong = (c) => new Date(c.verified_at).getTime() >= fresh && Number(c.cost) > 0;
+  const pool = [...all.filter(strong), ...all.filter((c) => !strong(c))];
   const picked = [];
   const sports = new Set();
   for (const c of pool) {

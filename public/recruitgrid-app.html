@@ -17,13 +17,13 @@
 <meta property="og:url" content="https://recruitgrid.app/">
 <meta property="og:title" content="RecruitGrid">
 <meta property="og:description" content="Verified camps, college programs at every division, coach outreach and film. One place to run your recruiting.">
-<meta property="og:image" content="https://recruitgrid.app/og.png">
+<meta property="og:image" content="https://recruitgrid.app/og-2027.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RecruitGrid">
 <meta name="twitter:description" content="Verified camps, college programs at every division, coach outreach and film. One place to run your recruiting.">
-<meta name="twitter:image" content="https://recruitgrid.app/og.png">
+<meta name="twitter:image" content="https://recruitgrid.app/og-2027.png">
 <link rel="icon" href="/icon.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" type="image/png">
 <!-- Installable-app bits. iOS ignores the manifest for Add to Home Screen —
@@ -170,6 +170,9 @@
   .compare h3{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:10px}
   .compare ul{list-style:none}
   .compare li{padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+  .compare>div.us{background:#FBF2DF;box-shadow:inset 0 3px 0 var(--gold)}
+  .compare .us h3{color:#8A6412}
+  .compare .us li{border-top-color:#EADBB8;color:var(--ink)}
 
   /* What's included */
   .inc{display:grid;grid-template-columns:1fr 1fr;column-gap:56px;margin-top:26px}
@@ -179,18 +182,10 @@
 
   /* Founder note: Angela's own words, confirmed with her. No photo, and
      never her last name. Don't embellish this. */
-  .letter{max-width:700px}
-  .letter p{font-family:var(--serif);font-size:21px;line-height:1.6;color:var(--ink);margin-top:16px;max-width:640px}
-  .sig{margin-top:22px;font-family:var(--serif);font-size:26px;font-style:italic;color:var(--ink)}
-  .sig span{display:block;font-family:var(--sans);font-style:normal;font-size:14px;color:var(--sub);margin-top:2px}
-  .sig a{color:var(--sub)}
 
   /* Directory links. Not decoration: the homepage holds most of the site's
      authority, and without these the directory pages are reachable only
      through sitemap.xml, which passes none of it. */
-  .dirs{list-style:none;margin-top:22px;max-width:760px}
-  .dirs li{padding:14px 0;border-top:1px solid var(--line);font-size:16px}
-  .dirs a{color:var(--ink);font-weight:600}
 
   .close{padding:72px 0 90px}
   .foot{border-top:1px solid var(--line);padding:22px 0;font-size:13px;color:var(--sub)}
@@ -224,7 +219,6 @@
     .camps td,.camps th{padding:12px 12px}
     .camps .m-only{display:inline}
     .facts b{font-size:24px}
-    .letter p{font-size:19px}
   }
 </style>
 </head>
@@ -241,6 +235,7 @@
     <a class="wide" href="/questionnaires">Questionnaires</a>
     <a class="wide" href="/quiz">Quiz</a>
     <a class="wide" href="/pricing">Pricing</a>
+    <a class="wide" href="/about">About</a>
     <a href="/signin">Sign in</a>
     <a class="go" href="/signin?intent=new">Start free →</a>
   </nav>
@@ -340,7 +335,7 @@
         <li>If you cancel, the profile usually goes with it</li>
       </ul>
     </div>
-    <div>
+    <div class="us">
       <h3>RecruitGrid</h3>
       <ul>
         <li>Your athlete chooses the schools, from every division</li>
@@ -363,24 +358,6 @@
     <div><b>Sunday update</b><span>A weekly email for a parent, plus a short checklist for each month of high school.</span></div>
   </div>
   <p class="more"><a href="/pricing">Compare the plans →</a></p>
-</div></section>
-
-<section><div class="wrap">
-  <div class="letter">
-    <h2>Why I built this</h2>
-    <p>I built RecruitGrid while helping my own son through recruiting. We were keeping camps in a notes app, losing coach emails in a personal inbox and guessing at what to send next.</p>
-    <p>Nothing I tried handled the everyday parts, so I made the tool I wanted. If something on the site is wrong or confusing, email me and I’ll fix it.</p>
-    <div class="sig">Angela<span>Founder, RecruitGrid · <a href="mailto:info@recruitgrid.app">info@recruitgrid.app</a> · <a href="/about">More about RecruitGrid</a></span></div>
-  </div>
-</div></section>
-
-<section><div class="wrap">
-  <h2>Browse without an account</h2>
-  <ul class="dirs">
-    <li><a href="/camps">College camps by sport and state</a>: verified dates, cost and eligibility, updated as new camps are confirmed.</li>
-    <li><a href="/questionnaires">Recruiting questionnaires by sport and state</a>: direct links to college prospect forms, the step most programs use to start a file on an athlete.</li>
-    <li><a href="/resources">Recruiting resources</a>: how to email a coach, when coaches can contact you, what the college levels mean and more.</li>
-  </ul>
 </div></section>
 
 <div class="close"><div class="wrap">
@@ -416,7 +393,7 @@
     const session = await res.json();
     if(!session.signedIn) return;
     const nav = document.querySelector('.wel-nav');
-    if(nav) nav.innerHTML = '<a href="/resources">Resources</a><a href="/camps">Camps</a><a class="wide" href="/pricing">Pricing</a><a class="go" href="/app">My dashboard →</a>';
+    if(nav) nav.innerHTML = '<a href="/resources">Resources</a><a href="/camps">Camps</a><a class="wide" href="/pricing">Pricing</a><a class="wide" href="/about">About</a><a class="go" href="/app">My dashboard →</a>';
     document.querySelectorAll('a[href="/signin?intent=new"].btn').forEach(function(a){
       a.href = '/app';
       a.textContent = 'Go to my dashboard';

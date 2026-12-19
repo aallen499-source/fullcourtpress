@@ -30,7 +30,7 @@ export const metadata = {
       "Verified camps, college programs at every division, coach outreach and film, one place to run your recruiting.",
     url: "https://recruitgrid.app",
     siteName: "RecruitGrid",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "RecruitGrid" }],
+    images: [{ url: "/og-2027.png", width: 1200, height: 630, alt: "RecruitGrid: college recruiting, organized for your family" }],
     locale: "en_US",
     type: "website",
   },
@@ -39,7 +39,7 @@ export const metadata = {
     title: "RecruitGrid",
     description:
       "Verified camps, college programs at every division, coach outreach and film, one place to run your recruiting.",
-    images: ["/og.png"],
+    images: ["/og-2027.png"],
   },
   // iOS does not read the web manifest for Add to Home Screen; it takes the
   // name and status bar treatment from these. app/manifest.js covers Android.
