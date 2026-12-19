@@ -280,7 +280,8 @@ export default async function StateSportCamps({ params }) {
           </h2>
           <p style={{ color: 'var(--sub)', lineHeight: 1.6, marginBottom: 12, fontSize: 14 }}>
             {laterCount} more verified camp{laterCount === 1 ? '' : 's'} on the calendar after the next {WINDOW_DAYS} days.
-            Dates and schools are listed here, cost, eligibility and registration links for these are in the app.
+            Dates and schools are listed here. Prices, eligibility and sign-up links for these are in the app with
+            Season Pass, $39 for 4 months.
           </p>
           <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 26px', borderTop: '1px solid var(--line)' }}>
             {laterShown.map((c) => (
@@ -290,6 +291,7 @@ export default async function StateSportCamps({ params }) {
                   {formatDate(c.date)}
                 </span>
                 {c.school} · {c.camp_name}
+                <span className="camp-later-lock">🔒 Price + sign-up</span>
               </li>
             ))}
             {laterHidden > 0 && (

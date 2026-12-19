@@ -3928,3 +3928,42 @@ body:has([class*="__coachView"]) {
   margin-right: 6px;
   vertical-align: 1px;
 }
+
+/* Browse All Camps on a free account (Dec 19, 2026): every camp is listed,
+   and this row stands in for the price, eligibility and sign-up link. */
+.camp-lock {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.pass-pill {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #9a6f10;
+  border: 1px solid var(--gold);
+  background: #fff8e6;
+  border-radius: 999px;
+  padding: 4px 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pass-pill:hover { background: #fff1cc; }
+.pass-box {
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  background: #fffdf7;
+  padding: 12px 14px;
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.pass-box b { display: block; margin-bottom: 3px; }
+.pass-box-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.pass-box-actions .link-btn { font-size: 13px; color: var(--sub); }
+/* Public camp pages, "Further out" rows: what Season Pass adds (Dec 19, 2026). */
+.camp-later-lock { float: right; margin-left: 10px; font-size: 11.5px; font-weight: 700; color: #9a6f10; white-space: nowrap; }

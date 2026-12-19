@@ -421,6 +421,8 @@ export default function AppHome() {
   const [useTemplateFor, setUseTemplateFor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('roster');
+  // The camp whose Season Pass box is open in Browse All Camps (free accounts).
+  const [campPassOpen, setCampPassOpen] = useState(null);
   // The 3-minute setup (SetupWizard.jsx). Opens by itself once for a brand-new
   // athlete; after that only from the Finish setup button.
   const [setupOpen, setSetupOpen] = useState(false);
@@ -2099,7 +2101,10 @@ export default function AppHome() {
   // shared list" — it just never had anything writing to it).
   async function trackSharedCamp(c) {
     const programs = namedPrograms(c);
-    const detail = [c.division, c.cost != null ? `Cost: $${c.cost}` : null, c.eligibility ? `Eligibility: ${c.eligibility}` : null, programs.length ? `Programs attending: ${programs.join(', ')}` : null, c.region]
+    // A free account's copy leaves out what the paid plans cover (price,
+    // eligibility, sign-up link), or tracking would be a way around them.
+    const paidDetail = !isFreeTier;
+    const detail = [c.division, paidDetail && c.cost != null ? `Cost: $${c.cost}` : null, paidDetail && c.eligibility ? `Eligibility: ${c.eligibility}` : null, programs.length ? `Programs attending: ${programs.join(', ')}` : null, c.region]
       .filter(Boolean)
       .join(' · ');
     const { data: inserted, error } = await supabase
@@ -2115,7 +2120,7 @@ export default function AppHome() {
         status: 'considering',
         location: [c.city, c.state].filter(Boolean).join(', '),
         dates: c.date ? new Date(c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '',
-        url: c.source_url || '',
+        url: paidDetail ? c.source_url || '' : '',
         notes: detail,
       })
       .select()
@@ -3249,6 +3254,39 @@ export default function AppHome() {
   // UI limit the database still refuses. The other direction paywalls someone
   // who is paying, over a network blip, with no error shown anywhere.
   const isFreeTier = !isPaid && !subscriptionUnknown;
+
+  // Free accounts see every camp in Browse All Camps; this row stands in for
+  // the price, eligibility and sign-up link (Dec 19, 2026). The box opens only
+  // when they tap the pill, so nobody gets a pop-up.
+  const campPassLock = (id) => (
+    <>
+      <div className="camp-lock">
+        <span>Price, eligibility &amp; sign-up link</span>
+        <button
+          type="button"
+          className="pass-pill"
+          aria-expanded={campPassOpen === id}
+          onClick={() => setCampPassOpen(campPassOpen === id ? null : id)}
+        >
+          🔒 Season Pass
+        </button>
+      </div>
+      {campPassOpen === id && (
+        <div className="pass-box">
+          <b>See this camp&apos;s price and sign-up link</b>
+          <div>
+            Season Pass shows the price, who can attend and the official sign-up link for all {sharedCamps.length} upcoming
+            camps, plus Coach Finder. $39 for 4 months, and it doesn&apos;t auto-renew.
+          </div>
+          <div className="pass-box-actions">
+            <button type="button" className="btn gold small" onClick={() => startCheckout('season')}>Get Season Pass</button>
+            <button type="button" className="link-btn" onClick={() => setCampPassOpen(null)}>Not now</button>
+            <button type="button" className="link-btn" onClick={() => setActiveTab('plans')}>All plans</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
   // Season Pass and Team/Club are fixed 4-month windows that don't
   // auto-renew, so showing when they end matters — Athlete renews on its
   // own (cancel anytime), so there's nothing useful to show there.
@@ -3726,8 +3764,6 @@ export default function AppHome() {
   // never have to read the fine print to tell which one they are looking at.
   const catalogResults = catalogMatches.filter((c) => !isShowcase(c));
   const showcaseResults = catalogMatches.filter(isShowcase);
-  const sharedCollegeCount = sharedCamps.filter((c) => !isShowcase(c)).length;
-  const sharedShowcaseCount = sharedCamps.length - sharedCollegeCount;
 
   return (
     <>
@@ -5117,22 +5153,12 @@ export default function AppHome() {
           <div className="panel-head" style={{ marginTop: 30 }}>
             <h2>Browse All Camps</h2>
             <span className="hint" style={{ marginBottom: 0 }}>
-              {sharedCollegeCount} college camps{sharedShowcaseCount ? ` · ${sharedShowcaseCount} showcases` : ''} · updated monthly
+              {sharedCamps.length} upcoming camps · updated monthly
             </span>
           </div>
 
-          {isFreeTier ? (
-            <div className="migrate-prompt" style={{ borderColor: 'var(--gold)' }}>
-              <h2 style={{ fontSize: 16 }}>The verified camp list is a paid feature</h2>
-              <div className="hint" style={{ marginBottom: 12 }}>
-                {sharedCamps.length} camps with confirmed dates, cost, eligibility, and live registration links, 
-                kept current each season. You can still add and track your own camps above.
-              </div>
-              <button className="btn gold" onClick={() => setActiveTab('plans')}>
-                See plans →
-              </button>
-            </div>
-          ) : (
+          {/* Free accounts browse every camp (Dec 19, 2026). Price, eligibility
+              and the sign-up link stay with the paid plans: see campPassLock. */}
           <>
           <div className="hint" style={{ marginBottom: 12 }}>
             The shared list everyone sees. Add one to track it above with your own status and notes.
@@ -5227,7 +5253,7 @@ export default function AppHome() {
                           c.date ? new Date(c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null,
                           [c.city, c.state].filter(Boolean).join(', ') || null,
                           c.division,
-                          c.cost != null ? `$${c.cost}` : null,
+                          !isFreeTier && c.cost != null ? `$${c.cost}` : null,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -5241,11 +5267,17 @@ export default function AppHome() {
                       {tracked ? 'Tracking ✓' : '+ Track'}
                     </button>
                   </div>
-                  {c.eligibility && <div className="name-sub">Eligibility: {c.eligibility}</div>}
-                  {c.source_url && (
-                    <a className="film-link" href={c.source_url} target="_blank" rel="noopener noreferrer">
-                      Registration ↗
-                    </a>
+                  {isFreeTier ? (
+                    campPassLock(c.id)
+                  ) : (
+                    <>
+                      {c.eligibility && <div className="name-sub">Eligibility: {c.eligibility}</div>}
+                      {c.source_url && (
+                        <a className="film-link" href={c.source_url} target="_blank" rel="noopener noreferrer">
+                          Registration ↗
+                        </a>
+                      )}
+                    </>
                   )}
                 </div>
               );
@@ -5282,7 +5314,7 @@ export default function AppHome() {
                           {[
                             c.date ? new Date(c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null,
                             [c.city, c.state].filter(Boolean).join(', ') || null,
-                            c.cost != null ? `$${c.cost}` : null,
+                            !isFreeTier && c.cost != null ? `$${c.cost}` : null,
                           ]
                             .filter(Boolean)
                             .join(' · ')}
@@ -5299,11 +5331,17 @@ export default function AppHome() {
                     <div className="name-sub">
                       <b>{programs.length} program{programs.length === 1 ? '' : 's'} attending:</b> {programs.join(', ')}
                     </div>
-                    {c.eligibility && <div className="name-sub">{c.eligibility}</div>}
-                    {c.source_url && (
-                      <a className="film-link" href={c.source_url} target="_blank" rel="noopener noreferrer">
-                        Event page ↗
-                      </a>
+                    {isFreeTier ? (
+                      campPassLock(c.id)
+                    ) : (
+                      <>
+                        {c.eligibility && <div className="name-sub">{c.eligibility}</div>}
+                        {c.source_url && (
+                          <a className="film-link" href={c.source_url} target="_blank" rel="noopener noreferrer">
+                            Event page ↗
+                          </a>
+                        )}
+                      </>
                     )}
                   </div>
                 );
@@ -5316,7 +5354,6 @@ export default function AppHome() {
             </>
           )}
           </>
-          )}
         </>
       )}
 
