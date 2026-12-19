@@ -2070,6 +2070,19 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   margin: 0 0 10px;
 }
 
+/* Dec 19 2026: the plain "it only works when you send it" line before the
+   profile link is created. A soft gold box so it's read, not skimmed. */
+.setup-sendnote {
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  background: #F6EBD3;
+  border-left: 3px solid var(--gold);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: #4B3F22;
+}
+
 .setup-list {
   margin: 4px 0 0;
   padding-left: 1.1rem;

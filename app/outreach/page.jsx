@@ -1,10 +1,10 @@
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { wallDraft, stalledDraft, FREE_COACH_LIMIT } from '@/lib/outreach';
+import { wallDraft, stalledDraft, unsentDraft, FREE_COACH_LIMIT } from '@/lib/outreach';
 import OutreachClient from './OutreachClient';
 import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
-import { describeFacts } from '@/lib/list-check';
+import { describeFacts, familyCheck, SITE_EMAIL_FIELDS, SITE_EMAIL_GAP_DAYS } from '@/lib/list-check';
 import { describeGiftFacts } from '@/lib/gift-notes';
 import { numbersForPage, describeDetails } from '@/lib/weekly-read';
 
@@ -20,6 +20,11 @@ const WALL_MIN = 8;
 /** ISO time n days ago. Kept out of the component: the lint rule bans Date.now() during render. */
 function daysAgo(n) {
   return new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+}
+
+// Outside the component so the render stays pure (react-hooks/purity).
+function nowMsFn() {
+  return Date.now();
 }
 
 export default async function OutreachPage() {
@@ -65,10 +70,10 @@ where id = '${user.id}';`}
   }
 
   const recent = daysAgo(3);
-  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }, { data: reads }] =
+  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }, { data: reads }, { data: coachSends }, { data: films }] =
     await Promise.all([
-      admin.from('profiles').select('id, name, login_email, public_published, created_at, is_owner, role, free_limit_email_at'),
-      admin.from('coaches').select('user_id, status'),
+      admin.from('profiles').select('id, name, login_email, public_published, published_at, created_at, is_owner, role, free_limit_email_at, grad_year, email_reminders, parent_email, parent_confirmed_email, challenge_started_at, challenge_day, email_challenge, challenge_day_sent_at, setup_nudge1_at, setup_nudge2_at, first_email_nudge1_at, first_email_nudge2_at'),
+      admin.from('coaches').select('user_id, status, school, tier, last_emailed_at, created_at'),
       admin.from('subscriptions').select('user_id, plan, status, current_period_end, updated_at'),
       admin.from('outreach_sends').select('user_id, kind, sent_at, to_email'),
       // Drafts from the morning list check (lib/list-notes.js), plus the ones
@@ -83,6 +88,8 @@ where id = '${user.id}';`}
       admin.from('weekly_reads')
         .select('label, created_at, read, facts, details, warnings')
         .order('created_at', { ascending: false }).limit(1),
+      admin.from('coach_sends').select('user_id'),
+      admin.from('film').select('user_id'),
     ]);
 
   const coachCount = new Map();
@@ -223,6 +230,62 @@ where id = '${user.id}';`}
   const list = drafts.filter((d) => d.kind === 'list');
   const giftEnd = drafts.filter((d) => d.kind === 'gift_end');
 
+  // Published a profile and never wrote to a coach (2026-12-19). On Dec 19
+  // that was 49 of the 64 published profiles, nearly all published inside
+  // setup on day one. Same courtesy rules as the list notes: no account
+  // mid-challenge, none within 2 days of an automatic email, none that turned
+  // reminders off, no family or coach accounts, nobody who has graduated, and
+  // nobody Angela wrote to in the last week. Anyone who emails a coach drops
+  // off on their own. Once sent, the card stays for the record.
+  const wrote = new Set((coachSends || []).map((r) => r.user_id));
+  for (const c of coaches || []) {
+    if (c.last_emailed_at || (c.status && c.status !== 'not_contacted')) wrote.add(c.user_id);
+  }
+  const hasFilm = new Set((films || []).map((r) => r.user_id));
+  const isFamily = familyCheck(profiles || []);
+  const nowMs = nowMsFn();
+  const DAY = 86400000;
+  const anyNoteAt = new Map();
+  for (const s of sent || []) {
+    if (!anyNoteAt.get(s.user_id) || s.sent_at > anyNoteAt.get(s.user_id)) anyNoteAt.set(s.user_id, s.sent_at);
+  }
+  const thisYear = new Date().getUTCFullYear();
+  const gradCutoff = thisYear + (new Date().getUTCMonth() >= 6 ? 1 : 0);
+  const firstSchoolOf = new Map();
+  const TIER_ORDER = { target: 0, safety: 1, dream: 2 };
+  for (const c of coaches || []) {
+    const prev = firstSchoolOf.get(c.user_id);
+    if (!prev || (TIER_ORDER[c.tier] ?? 3) < (TIER_ORDER[prev.tier] ?? 3)) firstSchoolOf.set(c.user_id, c);
+  }
+  const unsent = (profiles || [])
+    .filter((p) => !p.is_owner && p.role !== 'coach' && !isFamily(p))
+    .filter((p) => p.public_published && !wrote.has(p.id))
+    .filter((p) => {
+      if (lastSent.get(`${p.id}|unsent`)) return true; // keep sent cards visible
+      if (p.email_reminders === false) return false;
+      const gy = parseInt(p.grad_year, 10);
+      if (gy && gy < gradCutoff) return false;
+      if (nowMs - Date.parse(p.created_at || 0) < 3 * DAY) return false;
+      if (p.challenge_started_at && p.email_challenge !== false && (p.challenge_day || 0) < 7) return false;
+      if (SITE_EMAIL_FIELDS.some((f) => p[f] && nowMs - Date.parse(p[f]) < SITE_EMAIL_GAP_DAYS * DAY)) return false;
+      const lastNote = anyNoteAt.get(p.id);
+      if (lastNote && nowMs - Date.parse(lastNote) < 7 * DAY) return false;
+      return true;
+    })
+    .map((p) => {
+      const row = base(p, 'unsent');
+      const { subject, body } = unsentDraft({
+        name: p.name,
+        role: p.role || '',
+        schools: row.coaches,
+        firstSchool: firstSchoolOf.get(p.id)?.school || '',
+        hasFilm: hasFilm.has(p.id),
+        publishedOn: p.published_at || p.created_at,
+      });
+      return { ...row, kind: 'unsent', subject, body };
+    })
+    .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0) || new Date(b.signedUp) - new Date(a.signedUp));
+
   // For the reply helper's "who wrote to you" box.
   const accounts = (profiles || [])
     .filter((p) => !p.is_owner)
@@ -250,6 +313,7 @@ where id = '${user.id}';`}
       wall={wall}
       stalled={stalled}
       gift={gift}
+      unsent={unsent}
       limit={FREE_COACH_LIMIT}
     />
   );

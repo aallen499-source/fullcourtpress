@@ -498,7 +498,7 @@ function ReplyHelper({ accounts, open, setOpen, who, setWho, boxRef }) {
   );
 }
 
-export default function OutreachClient({ weekly = null, weeklyReady = false, list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], limit }) {
+export default function OutreachClient({ weekly = null, weeklyReady = false, list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], unsent = [], limit }) {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyWho, setReplyWho] = useState('');
   const replyRef = useRef(null);
@@ -555,6 +555,15 @@ export default function OutreachClient({ weekly = null, weeklyReady = false, lis
             onReply={onReply}
           />
         )}
+
+        <Section
+          title="Profile never sent"
+          blurb="Published a profile, usually in setup on day one, and never wrote to a coach. Many likely think coaches will find the profile on their own. One personal note each, one at a time. The replies are as useful as the sends: they say why people stall."
+          people={unsent}
+          limit={limit}
+          empty="Nobody to write to right now. Everyone with a profile has sent it, or had an email from RecruitGrid in the last few days."
+          onReply={onReply}
+        />
 
         <Section
           title="At the wall"

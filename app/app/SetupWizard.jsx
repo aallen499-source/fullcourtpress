@@ -511,8 +511,14 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                 <input value={slug} onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }} />
               </div>
             </div>
-            <p className="hint">It&apos;s hidden from Google. Only people you send the link to will see it. You can take it down any time.</p>
-            {actions(isParent ? `Publish ${athletes} profile →` : 'Publish my profile →', { skip: true })}
+            {/* Dec 19 2026: 49 of 64 published profiles had never been sent to a
+                coach, all published here on day one. "Publish" and "live" read
+                like being listed where coaches search, which is how the big
+                recruiting databases are sold. Say plainly that it only works
+                when it is sent. */}
+            <p className="setup-sendnote">Coaches won&apos;t come across this on their own. It&apos;s hidden from Google, and a coach sees it when {isParent ? 'you or your athlete send' : 'you send'} them the link.</p>
+            <p className="hint">You can take it down any time.</p>
+            {actions(isParent ? `Create ${athletes} profile link →` : 'Create my profile link →', { skip: true })}
           </>
         )}
 
@@ -690,11 +696,11 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
             : null;
           return (
             <>
-              <h3>{isParent ? `${first || 'Your athlete'} is coach-ready` : "You're coach-ready"}</h3>
+              <h3>{isParent ? `${Athletes} profile is ready to send` : 'Your profile is ready to send'}</h3>
               <ul className="setup-list">
                 <li>
                   {live
-                    ? <>{isParent ? `${Athletes} profile` : 'Your profile'} is <b>live at recruitgrid.app/{publishedHere ? slugify(slug) : publishedSlug}</b></>
+                    ? <>{isParent ? `${Athletes} profile link` : 'Your profile link'}: <b>recruitgrid.app/{publishedHere ? slugify(slug) : publishedSlug}</b>. Coaches see it when it&apos;s sent to them</>
                     : isParent
                       ? <>The details are saved. Publish the profile from <b>My Info</b> when you&apos;re ready</>
                       : <>Your details are saved. Publish your profile from <b>My Info</b> when you&apos;re ready</>}
