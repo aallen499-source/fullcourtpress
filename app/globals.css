@@ -3879,3 +3879,52 @@ body:has([class*="__coachView"]) {
   opacity: 0.45;
   cursor: default;
 }
+
+/* Dec 19 2026 profile upgrade: editor pieces. */
+.refs-editor { margin-top: 6px; }
+.refs-old {
+  font-size: 12.5px;
+  color: var(--sub);
+  background: rgba(22, 21, 26, 0.04);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 8px 0 4px;
+}
+.refs-row {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px 12px;
+  margin-top: 10px;
+  background: #fff;
+}
+.hint.hint-sm { font-size: 12.5px; line-height: 1.45; color: var(--sub); }
+.field label.refs-show,
+.refs-show,
+.camp-on-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+  font-family: var(--font-body), sans-serif;
+  color: var(--ink);
+}
+.refs-show input,
+.camp-on-profile input { width: auto; }
+.camp-on-profile { margin-top: 8px; color: var(--sub); }
+.film-pin {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #8a6412;
+  background: #f6ebd3;
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-right: 6px;
+  vertical-align: 1px;
+}

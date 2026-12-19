@@ -36,6 +36,7 @@ import { schoolKeys } from '@/lib/coach-finder';
 import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom, questionnaireSent } from '@/lib/landing-school';
 import { touchForSignup } from '@/lib/first-touch';
 import XReplies from './XReplies';
+import ReferencesEditor from './ReferencesEditor';
 import { X_EMAILS } from '@/lib/x-replies';
 
 const TABS = [
@@ -255,7 +256,42 @@ const timestampToDate = (ts) => {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const emptyFilmForm = { title: '', url: '', sport: '', description: '' };
+const emptyFilmForm = { title: '', url: '', sport: '', description: '', category: '', season: '', jersey_number: '', is_pinned: false };
+
+// What saveFilm writes. Blank optional fields go in as null, not ''.
+function filmRow(f) {
+  return {
+    title: f.title,
+    url: f.url,
+    sport: f.sport,
+    description: f.description,
+    category: f.category || null,
+    season: (f.season || '').trim() || null,
+    jersey_number: (f.jersey_number || '').trim().replace(/^#/, '') || null,
+    is_pinned: !!f.is_pinned,
+  };
+}
+
+// The profile upgrade fields, saved from My Info (supabase/91). References
+// without a name are dropped; the rest are trimmed.
+function profileUpgradeFields(f) {
+  const refs = (f.coachRefs || [])
+    .map((r) => ({
+      role: ['hs', 'club', 'other'].includes(r.role) ? r.role : 'other',
+      name: String(r.name || '').trim(),
+      program: String(r.program || '').trim(),
+      email: String(r.email || '').trim(),
+      phone: String(r.phone || '').trim(),
+    }))
+    .filter((r) => r.name)
+    .slice(0, 4);
+  return {
+    stats_context: (f.statsContext || '').trim() || null,
+    phone_label: ['athlete', 'parent', 'coach'].includes(f.phoneLabel) ? f.phoneLabel : null,
+    coach_refs: refs,
+    show_coach_refs: !!f.showCoachRefs && refs.length > 0,
+  };
+}
 
 const byEventDate = (a, b) => String(a.date).localeCompare(String(b.date));
 
@@ -540,6 +576,8 @@ export default function AppHome() {
     weight: '', jerseyNumber: '', clubTeam: '', showClubTeam: false, clubCoach: '', hsCoach: '', testScores: '',
     intendedMajor: '', keyStats: '', parentContact: '', stats: {},
     scheduleDetail: 'cities',
+    // Dec 19 2026 profile upgrade (supabase/91).
+    statsContext: '', phoneLabel: '', coachRefs: [], showCoachRefs: false,
   });
   const [role, setRole] = useState(null);
   // Two independent mailing streams — camp reminders (transactional, on by
@@ -775,6 +813,10 @@ export default function AppHome() {
         keyStats: p?.key_stats || '',
         stats: p?.stats && typeof p.stats === 'object' ? p.stats : {},
         parentContact: p?.parent_contact || '',
+        statsContext: p?.stats_context || '',
+        phoneLabel: p?.phone_label || '',
+        coachRefs: Array.isArray(p?.coach_refs) ? p.coach_refs : [],
+        showCoachRefs: !!p?.show_coach_refs,
       };
       setInfoForm(loadedInfo);
       setInfoSnapshot(JSON.stringify(loadedInfo));
@@ -1654,7 +1696,10 @@ export default function AppHome() {
 
   function openEditFilm(f) {
     setEditingFilmId(f.id);
-    setFilmForm({ title: f.title || '', url: f.url || '', sport: f.sport || '', description: f.description || '' });
+    setFilmForm({
+      title: f.title || '', url: f.url || '', sport: f.sport || '', description: f.description || '',
+      category: f.category || '', season: f.season || '', jersey_number: f.jersey_number || '', is_pinned: !!f.is_pinned,
+    });
     setFilmUploadStatus('');
     setFilmModalOpen(true);
   }
@@ -1733,10 +1778,21 @@ export default function AppHome() {
         return;
       }
     }
+    // One pinned reel per athlete (a unique index enforces it): unpin the
+    // others before pinning this one.
+    const row = filmRow(filmForm);
+    if (row.is_pinned && film.some((f) => f.is_pinned && f.id !== editingFilmId)) {
+      const { error: unpinError } = await supabase.from('film').update({ is_pinned: false }).eq('user_id', user.id).eq('is_pinned', true);
+      if (unpinError) {
+        alert("Couldn't pin it: " + unpinError.message);
+        return;
+      }
+      setFilm((fs) => fs.map((f) => ({ ...f, is_pinned: false })));
+    }
     if (editingFilmId) {
       const { data: updated, error } = await supabase
         .from('film')
-        .update(filmForm)
+        .update(row)
         .eq('id', editingFilmId)
         .select()
         .single();
@@ -1748,7 +1804,7 @@ export default function AppHome() {
     } else {
       const { data: inserted, error } = await supabase
         .from('film')
-        .insert({ ...filmForm, user_id: user.id })
+        .insert({ ...row, user_id: user.id })
         .select()
         .single();
       if (error) {
@@ -2078,6 +2134,18 @@ export default function AppHome() {
       return;
     }
     setCamps((cs) => cs.filter((c) => c.id !== id));
+  }
+
+  // "Where to watch" on the public profile (supabase/91). Only offered for
+  // camps with a real upcoming date.
+  async function toggleCampOnProfile(id, on) {
+    const previous = camps;
+    setCamps((cs) => cs.map((c) => (c.id === id ? { ...c, show_on_profile: on } : c)));
+    const { error } = await supabase.from('user_camps').update({ show_on_profile: on }).eq('id', id);
+    if (error) {
+      setCamps(previous);
+      alert("Couldn't update it: " + error.message);
+    }
   }
 
   async function updateCampStatus(id, status) {
@@ -2558,6 +2626,7 @@ export default function AppHome() {
         key_stats: infoForm.keyStats,
         stats: infoForm.stats || {},
         parent_contact: infoForm.parentContact,
+        ...profileUpgradeFields(infoForm),
       },
       { onConflict: 'id' }
     );
@@ -2659,6 +2728,7 @@ export default function AppHome() {
         instagram: infoForm.instagram,
         twitter: infoForm.twitter,
         facebook: infoForm.facebook,
+        ...profileUpgradeFields(infoForm),
         public_slug: slug,
         public_published: true,
       },
@@ -2676,7 +2746,14 @@ export default function AppHome() {
     }
     if (film.length) {
       const { error: insertFilmError } = await supabase.from('film').insert(
-        film.map((f) => ({ user_id: user.id, title: f.title, url: f.url, sport: f.sport || '', description: f.description || '' }))
+        // Every field the clip has, not just the first four: this used to drop
+        // share links on each republish, and would have dropped the pin,
+        // type, season and jersey (Dec 19 2026). created_at keeps the order.
+        film.map((f) => ({
+          user_id: user.id, title: f.title, url: f.url, sport: f.sport || '', description: f.description || '',
+          share_id: f.share_id || null, created_at: f.created_at || undefined,
+          is_pinned: !!f.is_pinned, category: f.category || null, season: f.season || null, jersey_number: f.jersey_number || null,
+        }))
       );
       if (insertFilmError) {
         setPublishError("Profile saved, but couldn't refresh your film locker snapshot: " + insertFilmError.message);
@@ -4280,8 +4357,10 @@ export default function AppHome() {
                 <div className="film-card" key={f.id}>
                   {filmThumb(f)}
                   <div className="film-body">
-                    <div className="film-title">{f.title}</div>
-                    <div className="film-meta">{f.sport || ''}</div>
+                    <div className="film-title">{f.is_pinned && <span className="film-pin">Pinned</span>}{f.title}</div>
+                    <div className="film-meta">
+                      {[f.category === 'full_game' ? 'Full game' : f.category === 'highlight' ? 'Highlights' : '', f.season, f.jersey_number ? `#${f.jersey_number}` : '', f.sport].filter(Boolean).join(' · ')}
+                    </div>
                     <div className="film-desc">{f.description || ''}</div>
                     <div className="film-foot">
                       {f.url ? (
@@ -4981,6 +5060,12 @@ export default function AppHome() {
                   </a>
                 )}
                 {c.notes && <div className="name-sub" style={{ marginTop: 6 }}>{c.notes}</div>}
+                {c.camp_date && c.camp_date >= localToday() && (
+                  <label className="camp-on-profile">
+                    <input type="checkbox" checked={!!c.show_on_profile} onChange={(e) => toggleCampOnProfile(c.id, e.target.checked)} />
+                    <span>Show on my profile under Where to watch{published ? '' : ' (once it’s published)'}</span>
+                  </label>
+                )}
                 {(c.coach_ids || []).length > 0 && (
                   <div className="name-sub" style={{ marginTop: 6 }}>
                     <b>Coaches:</b>{' '}
@@ -5346,6 +5431,27 @@ export default function AppHome() {
                   />
                   <span>Also show my phone on my public profile</span>
                 </label>
+                {infoForm.showPhone && (
+                  <div style={{ marginTop: 8 }}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5, color: 'var(--sub)' }}>
+                      <span>Whose number is it?</span>
+                      <select
+                        style={{ width: 'auto' }}
+                        value={infoForm.phoneLabel || ''}
+                        onChange={(e) => setInfoForm({ ...infoForm, phoneLabel: e.target.value })}
+                      >
+                        <option value="">No label</option>
+                        <option value="athlete">Athlete</option>
+                        <option value="parent">Parent</option>
+                        <option value="coach">Coach</option>
+                      </select>
+                    </div>
+                    <div className="hint hint-sm" style={{ marginTop: 6, marginBottom: 0 }}>
+                      Profile links often end up in social media bios, where anyone can open them. Only show a
+                      number you&apos;re comfortable being public. A parent&apos;s number is a common choice.
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             <div className="field-row">
@@ -5423,7 +5529,18 @@ export default function AppHome() {
                 </div>
                 <div className="field">
                   <label>Public bio</label>
-                  <textarea value={infoForm.bio} onChange={(e) => setInfoForm({ ...infoForm, bio: e.target.value })} />
+                  {/* Dec 19 2026: concrete questions instead of a blank box, so a
+                      bio says something a coach can't read off the stats, in the
+                      athlete's own voice. No generated text on purpose. */}
+                  <div className="hint hint-sm" style={{ marginTop: 0, marginBottom: 6 }}>
+                    Two or three plain sentences. Answer these in your own words: What&apos;s your role on the team?
+                    What&apos;s one part of your game you&apos;re working on right now? What do you want to study?
+                  </div>
+                  <textarea
+                    value={infoForm.bio}
+                    onChange={(e) => setInfoForm({ ...infoForm, bio: e.target.value })}
+                    placeholder="e.g. I'm the starting point guard and I run our press break. This season I'm working on finishing with my left hand. I want to study nursing."
+                  />
                 </div>
                   </div>
                 </details>
@@ -5549,6 +5666,16 @@ export default function AppHome() {
                   </div>
                   <div className="field" aria-hidden="true" />
                 </div>
+                <ReferencesEditor
+                  refs={infoForm.coachRefs || []}
+                  show={infoForm.showCoachRefs}
+                  oldNotes={[
+                    { label: 'High school coach', text: infoForm.hsCoach },
+                    { label: 'Club coach', text: infoForm.clubCoach },
+                  ]}
+                  onChange={(coachRefs) => setInfoForm({ ...infoForm, coachRefs })}
+                  onShowChange={(showCoachRefs) => setInfoForm({ ...infoForm, showCoachRefs })}
+                />
                 {(() => {
                   const fields = fieldsForSport(infoForm.sport);
                   if (!fields) return null;
@@ -5587,6 +5714,12 @@ export default function AppHome() {
                             ))}
                       </div>
                       {preview && <div className="stat-preview">Coaches will see: <b>{preview}</b></div>}
+                      <label style={{ marginTop: 10 }}>Which season and level are these from? <span className="muted-note">(optional)</span></label>
+                      <input
+                        placeholder="e.g. 2025-26 Varsity, or Club season 2026"
+                        value={infoForm.statsContext || ''}
+                        onChange={(e) => setInfoForm({ ...infoForm, statsContext: e.target.value })}
+                      />
                     </div>
                   );
                 })()}
@@ -7039,10 +7172,34 @@ export default function AppHome() {
                 <input type="file" accept="video/*" onChange={uploadFilmFile} />
                 <div className="hint" style={{ marginTop: 6 }}>{filmUploadStatus || 'Up to 5GB (full games welcome). Creates a unique link you can send to coaches.'}</div>
               </div>
+              <div className="field-row">
+                <div className="field">
+                  <label>Type</label>
+                  <select value={filmForm.category || ''} onChange={(e) => setFilmForm({ ...filmForm, category: e.target.value })}>
+                    <option value="">Not sure</option>
+                    <option value="highlight">Highlight reel or clips</option>
+                    <option value="full_game">Full game, unedited</option>
+                  </select>
+                </div>
+                <div className="field-row" style={{ gridTemplateColumns: '1.4fr 1fr' }}>
+                  <div className="field">
+                    <label>Season or date</label>
+                    <input value={filmForm.season || ''} onChange={(e) => setFilmForm({ ...filmForm, season: e.target.value })} placeholder="2025-26 Varsity" />
+                  </div>
+                  <div className="field">
+                    <label>Jersey #</label>
+                    <input value={filmForm.jersey_number || ''} onChange={(e) => setFilmForm({ ...filmForm, jersey_number: e.target.value })} placeholder="12" />
+                  </div>
+                </div>
+              </div>
               <div className="field">
                 <label>Notes</label>
                 <textarea value={filmForm.description} onChange={(e) => setFilmForm({ ...filmForm, description: e.target.value })} />
               </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', marginBottom: 4 }}>
+                <input type="checkbox" style={{ width: 'auto' }} checked={!!filmForm.is_pinned} onChange={(e) => setFilmForm({ ...filmForm, is_pinned: e.target.checked })} />
+                <span>Pin this to the top of my profile (your main reel)</span>
+              </label>
               <div className="modal-actions">
                 <button type="button" className="btn ghost" onClick={() => setFilmModalOpen(false)}>
                   Cancel

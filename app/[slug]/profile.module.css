@@ -393,3 +393,94 @@
 .scheduleAsk a:hover { border-color: var(--gold-dim); }
 
 .cvFooter a { color: inherit; text-decoration: underline; }
+
+/* ---- Dec 19 2026 profile upgrade ---- */
+
+/* "Season stats · 2025-26 Varsity": the level and season sit with the
+   heading so a coach knows what the numbers are. */
+.cvContext { color: rgba(239, 242, 236, 0.8); letter-spacing: 1px; }
+
+/* Grids stack with a gap now that film can come in groups. */
+.filmGrid + .filmGrid,
+.filmGrid + .filmGroupLabel { margin-top: 14px; }
+
+/* The pinned reel: full width, first thing in Film. */
+.filmPinned { grid-column: 1 / -1; }
+.filmPinned .filmTitle { font-size: 16px; }
+.filmPinLabel {
+  font-family: var(--font-mono-fcp), monospace;
+  font-size: 10px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--gold-dim);
+  margin-bottom: 3px;
+}
+@media (min-width: 760px) {
+  /* On a wide screen the reel sits beside its details instead of above. */
+  .filmPinned { display: grid; grid-template-columns: 1.7fr 1fr; }
+  .filmPinned .filmBody { padding: 16px 18px; }
+}
+
+.filmGroupLabel {
+  font-family: var(--font-mono-fcp), monospace;
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--sub);
+  margin: 22px 0 10px;
+}
+
+/* References. Plain cards, one per coach, with buttons big enough to tap. */
+.refsTitle { margin-top: 34px; }
+.refs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.ref {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--chalk);
+  padding: 14px 16px;
+}
+.refRole {
+  font-family: var(--font-mono-fcp), monospace;
+  font-size: 10px;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--sub);
+}
+.refName { font-weight: 700; font-size: 15px; margin-top: 3px; }
+.refProgram { font-size: 13px; color: var(--sub); margin-top: 1px; }
+.refActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.refBtn,
+.refBtnQuiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font: 700 13px var(--font-body), sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.refBtn { background: var(--turf); color: var(--paper); border: 1px solid var(--turf); }
+.refBtn:hover { background: var(--turf-2); }
+.refBtnQuiet { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.refBtnQuiet:hover { border-color: var(--gold-dim); }
+
+/* Quiet link beside the disclaimer. */
+.cvFooter a.cvFooterGrow { color: var(--gold-dim); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.cvFooter a.cvFooterGrow:hover { text-decoration: underline; }
+
+@media (max-width: 600px) {
+  /* Big, easy targets on a phone: the contact buttons go full width. */
+  .cvContact .btnGold { display: block; margin: 0 auto 8px; max-width: 320px; }
+  .cvSocial { display: flex; justify-content: center; margin: 6px 0 0; }
+  .refBtn, .refBtnQuiet { min-height: 40px; }
+}
+.cvContact .btnGold + .btnGold { margin-left: 8px; }
+.filmPinned .filmThumb { height: auto; aspect-ratio: 16 / 9; }
+@media (max-width: 600px) {
+  .cvContact .btnGold + .btnGold { margin-left: auto; }
+}
