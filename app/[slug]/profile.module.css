@@ -52,13 +52,20 @@
   gap: 10px;
 }
 
+/* Big enough for a coach to recognize the player at a tournament (raised
+   from 88px on 2026-12-19). Photos are saved at 600x600 by the cropper, so
+   200px stays sharp on a retina screen. */
 .cvAvatar {
-  width: 88px;
-  height: 88px;
+  width: 160px;
+  height: 160px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgba(239, 242, 236, 0.35);
+  border: 3px solid var(--gold);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
+}
+@media (min-width: 760px) {
+  .cvAvatar { width: 200px; height: 200px; }
 }
 
 .cvName {

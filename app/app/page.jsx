@@ -3632,6 +3632,19 @@ export default function AppHome() {
       });
     }
 
+    // A published profile with no photo (added 2026-12-19, basketball
+    // tournament season): the photo is how a coach matches the profile to the
+    // player on the court. Last, so it never pushes out anything urgent.
+    if (published && !avatarUrl) {
+      items.push({
+        key: 'photo',
+        icon: '📸',
+        text: <><b>Add a photo so coaches can spot you.</b> A clear one in your jersey helps a coach match your profile to the player on the court.</>,
+        action: 'Add a photo',
+        onClick: () => setActiveTab('myinfo'),
+      });
+    }
+
     return items.slice(0, 5);
   })();
   const needsSportPick = !mySportSlug && !sportPickDismissed && catalogSports.length > 1;
