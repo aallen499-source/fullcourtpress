@@ -118,12 +118,13 @@ async function liveCampRows() {
 async function counts() {
   try {
     const supabase = publicClient();
-    const [{ count: camps }, { count: approved }, { data: sportRows }] = await Promise.all([
+    const { getAllQuestionnaires } = await import("@/lib/questionnaire-directory");
+    const [{ count: camps }, allQuestionnaires, { data: sportRows }] = await Promise.all([
       supabase.from("camps").select("id", { count: "exact", head: true }),
-      supabase
-        .from("questionnaire_submissions")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "approved"),
+      // The deduped list the /questionnaires hub counts. Adding the file length
+      // to the approved count read 4,012 on Dec 19 while the hub said 3,975,
+      // because a form listed under two spellings was counted twice.
+      getAllQuestionnaires(supabase),
       // "7 sports" was hardcoded here and had drifted to 9 as camps were added
       // for lacrosse and dance. A number on the homepage that nobody owns is a
       // number that goes stale, so this counts the real thing. The sport column
@@ -134,12 +135,9 @@ async function counts() {
     const campSports = new Set(
       (sportRows || []).map((r) => String(r.sport || "").split("-")[0]).filter(Boolean)
     ).size;
-    const { QUESTIONNAIRES } = await import("@/lib/questionnaires");
     return {
       camps: camps ? fmt(camps) : FALLBACK.camps,
-      // Curated file plus anything approved into the shared list — the same
-      // total the in-app finder shows.
-      questionnaires: fmt(QUESTIONNAIRES.length + (approved || 0)),
+      questionnaires: allQuestionnaires?.length ? fmt(allQuestionnaires.length) : FALLBACK.questionnaires,
       campSports: campSports ? fmt(campSports) : FALLBACK.campSports,
     };
   } catch {

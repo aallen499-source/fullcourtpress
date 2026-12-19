@@ -9,6 +9,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { QUESTIONNAIRES } from '@/lib/questionnaires';
+import { getAllQuestionnaires } from '@/lib/questionnaire-directory';
 
 export const revalidate = 3600;
 
@@ -21,15 +22,13 @@ export async function GET() {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       { auth: { persistSession: false } }
     );
-    const [{ count: camps }, { count: approved }] = await Promise.all([
+    const [{ count: camps }, all] = await Promise.all([
       supabase.from('camps').select('id', { count: 'exact', head: true }),
-      supabase
-        .from('questionnaire_submissions')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'approved'),
+      // Same deduped list the /questionnaires hub counts, so the two agree.
+      getAllQuestionnaires(supabase),
     ]);
     if (camps) campCount = camps;
-    if (approved) questionnaireCount = QUESTIONNAIRES.length + approved;
+    if (all?.length) questionnaireCount = all.length;
   } catch {
     // Falls back to the static counts rather than serving nothing.
   }
