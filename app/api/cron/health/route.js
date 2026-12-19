@@ -31,11 +31,22 @@ const SITE = 'https://recruitgrid.app';
 // only two cron jobs. Never throws and never counts as a health problem; the
 // read reports its own failures in the Vercel log.
 function startMondayRead(request) {
+  return startOnWeekday(request, 'Mon', '/api/cron/weekly-read');
+}
+
+// Tuesdays only: the weekly partner search (lib/partner-finder.js, added
+// 2026-12-19). A day after the Monday read so the two Claude jobs never share
+// a minute. Same rules: never throws, never a health problem.
+function startTuesdayPartners(request) {
+  return startOnWeekday(request, 'Tue', '/api/cron/partner-finder');
+}
+
+function startOnWeekday(request, day, path) {
   try {
     const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }).format(new Date());
-    if (wd !== 'Mon') return Promise.resolve('not Monday');
+    if (wd !== day) return Promise.resolve(`not ${day}`);
     return Promise.race([
-      fetch(`${SITE}/api/cron/weekly-read`, { headers: { authorization: request.headers.get('authorization') || '' } })
+      fetch(`${SITE}${path}`, { headers: { authorization: request.headers.get('authorization') || '' } })
         .then((r) => `status ${r.status}`),
       new Promise((resolve) => setTimeout(() => resolve('still running'), 50000)),
     ]).catch((e) => `not started: ${e?.message || e}`);
@@ -79,6 +90,7 @@ export async function GET(request) {
 
   const today = new Date().toISOString().slice(0, 10);
   const mondayRead = startMondayRead(request);
+  const tuesdayPartners = startTuesdayPartners(request);
   const problems = [];
   const checks = {};
 
@@ -229,6 +241,7 @@ export async function GET(request) {
 
   if (!problems.length) {
     checks.weeklyRead = await mondayRead;
+    checks.partners = await tuesdayPartners;
     return Response.json({ ok: true, checks });
   }
 
@@ -243,5 +256,6 @@ export async function GET(request) {
   );
 
   checks.weeklyRead = await mondayRead;
+  checks.partners = await tuesdayPartners;
   return Response.json({ ok: false, problems: problems.length, checks, mail });
 }

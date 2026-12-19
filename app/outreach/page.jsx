@@ -7,6 +7,8 @@ import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
 import { describeFacts, familyCheck, SITE_EMAIL_FIELDS, SITE_EMAIL_GAP_DAYS } from '@/lib/list-check';
 import { describeGiftFacts } from '@/lib/gift-notes';
 import { numbersForPage, describeDetails } from '@/lib/weekly-read';
+import { followUpNote, FOLLOW_UP_DAYS, WEEKLY_LIMIT, STATE_NAMES, PARTNER_KINDS } from '@/lib/partner-finder';
+import { stripeOrNull, codeUsage, KNOWN_PARTNERS } from '@/lib/partner-codes';
 
 export const metadata = { title: 'Outreach', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -302,8 +304,39 @@ where id = '${user.id}';`}
     names: describeDetails(latestRead.details),
   };
 
+  // Partners (lib/partner-finder.js, supabase/92). Before the SQL is run the
+  // tables don't exist: the section then says so instead of breaking the page.
+  const [{ data: leads, error: leadsError }, { data: finder }] = await Promise.all([
+    admin.from('partner_leads').select('*').order('created_at', { ascending: false }).limit(80),
+    admin.from('partner_finder_settings').select('*').eq('id', 1).maybeSingle(),
+  ]);
+  const followDue = daysAgo(FOLLOW_UP_DAYS);
+  const partnerRows = (leads || []).map((l) => ({
+    ...l,
+    followUp: l.status === 'sent' && !l.followed_up_at && l.sent_at && l.sent_at <= followDue ? followUpNote(l) : null,
+    followUpOn: l.sent_at ? new Date(new Date(l.sent_at).getTime() + FOLLOW_UP_DAYS * 86400000).toISOString() : null,
+  }));
+  const madeCodes = (leads || []).filter((l) => l.promo_code).map((l) => ({ code: l.promo_code, who: l.name }));
+  const codes = await Promise.race([
+    codeUsage(stripeOrNull(), [...KNOWN_PARTNERS, ...madeCodes]),
+    new Promise((resolve) => setTimeout(() => resolve([...KNOWN_PARTNERS, ...madeCodes].map((p) => ({ ...p, used: null }))), 6000)),
+  ]);
+  const partners = {
+    ready: !leadsError,
+    leads: partnerRows,
+    codes,
+    states: finder?.states || ['NV'],
+    kinds: finder?.kinds || Object.keys(PARTNER_KINDS),
+    lastRun: finder?.last_run || null,
+    lastRunAt: finder?.last_run_at || null,
+    limit: WEEKLY_LIMIT,
+    stateNames: STATE_NAMES,
+    kindNames: PARTNER_KINDS,
+  };
+
   return (
     <OutreachClient
+      partners={partners}
       weekly={weekly}
       weeklyReady={!!reads}
       list={list}

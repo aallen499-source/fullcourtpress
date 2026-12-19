@@ -3,6 +3,7 @@
 import { useState, useRef } from 'react';
 import Link from 'next/link';
 import styles from './outreach.module.css';
+import Partners from './Partners';
 
 // UTC, deliberately. Postgres hands these back as UTC timestamps and the SQL
 // editor prints ::date in UTC too, so formatting in local time would make this
@@ -498,7 +499,7 @@ function ReplyHelper({ accounts, open, setOpen, who, setWho, boxRef }) {
   );
 }
 
-export default function OutreachClient({ weekly = null, weeklyReady = false, list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], unsent = [], limit }) {
+export default function OutreachClient({ partners = null, weekly = null, weeklyReady = false, list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], unsent = [], limit }) {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyWho, setReplyWho] = useState('');
   const replyRef = useRef(null);
@@ -544,6 +545,8 @@ export default function OutreachClient({ weekly = null, weeklyReady = false, lis
         )}
 
         <ListSection people={list} ready={listReady} limit={limit} onReply={onReply} />
+
+        <Partners partners={partners} />
 
         {gift.length > 0 && (
           <Section
