@@ -38,6 +38,7 @@ import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom, questionnaire
 import { touchForSignup } from '@/lib/first-touch';
 import XReplies from './XReplies';
 import ReferencesEditor from './ReferencesEditor';
+import FinderRow from './FinderRow';
 import { X_EMAILS } from '@/lib/x-replies';
 
 const TABS = [
@@ -515,6 +516,7 @@ export default function AppHome() {
   const [collegePickedStates, setCollegePickedStates] = useState([]);
   const [collegeCoaches, setCollegeCoaches] = useState({ key: '', status: 'idle', allowed: false, results: [] });
   const [collegeAdded, setCollegeAdded] = useState({}); // school -> 'adding' | 'ok' | message
+  const [cfPassOpen, setCfPassOpen] = useState(null); // school whose Season Pass box is open
   // Which wall the athlete just hit, so the upgrade prompt can name it.
   const [upgradeReason, setUpgradeReason] = useState(null);
   // Coach Finder strip on the roster (api/coach-finder/count). Null until
@@ -1233,27 +1235,30 @@ export default function AppHome() {
     setCoachModalOpen(true);
   }
 
-  // College Finder, Athlete plans: the row's coach straight onto the roster,
-  // address and all. Goes through /api/coach-finder/add, which inserts with
-  // the athlete's own session so the free plan's ten-coach cap still holds
-  // for grandfathered free accounts. The new row is read back so it shows on
-  // the roster without a reload.
-  async function addFinderCoach(row, sportLabel) {
-    const best = row.coach?.best;
-    if (!best) return;
+  // College Finder: the row's coach straight onto the roster, address and
+  // all. /api/coach-finder/add looks the coach up on the server, so a Free
+  // account's page never holds the address; it spends one of the ten free
+  // addresses there, and inserts with the athlete's own session so the
+  // ten-coach roster cap still holds. The new row is read back so it shows
+  // on the roster without a reload.
+  async function addFinderCoach(row, sportLabel, sportKey, team) {
+    const line = row.coach;
+    if (!line?.sourceUrl) return;
     setCollegeAdded((a) => ({ ...a, [row.school]: 'adding' }));
     const level = LEVEL_OPTIONS.includes(row.division) ? row.division : 'D1';
     try {
       const res = await fetch('/api/coach-finder/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ school: row.school, level, sport: sportLabel, name: best.name, email: best.email }),
+        body: JSON.stringify({ school: row.school, level, sport: sportLabel, sportKey, sourceUrl: line.sourceUrl, team: line.team || team || '' }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (json.limit) setCollegeCoaches((c) => (c.free ? { ...c, free: { ...c.free, used: c.free.of } } : c));
         setCollegeAdded((a) => ({ ...a, [row.school]: json.error || 'Could not add. Try again.' }));
         return;
       }
+      if (json.spent) setCollegeCoaches((c) => (c.free ? { ...c, free: { ...c.free, used: c.free.used + 1 } } : c));
       const { data: inserted } = await supabase.from('coaches').select('*').eq('id', json.id).maybeSingle();
       if (inserted) setCoaches((cs) => [inserted, ...cs.filter((c) => c.id !== inserted.id)]);
       setCollegeAdded((a) => ({ ...a, [row.school]: 'ok' }));
@@ -3143,7 +3148,19 @@ export default function AppHome() {
   // addresses (Athlete plans, owner, accounts from before Nov 11) or only
   // which schools have one.
   const cfSport = finderSport(collegeSport ?? finderSportForProfile(profile?.sport));
-  const cfTeam = collegeTeam ?? (genderOfText(profile?.sport) || '');
+  // The Team filter starts on the athlete's own team when anything says
+  // which: the profile's sport, then the camps they track, then the
+  // coaches already on their roster. "Either team" only when nothing does.
+  const cfTeamGuess = (() => {
+    const fromProfile = genderOfText(profile?.sport);
+    if (fromProfile) return fromProfile;
+    const fromCamps = athleteGenderFrom(new Set(camps.map((c) => c.camp_id).filter(Boolean)), sharedCamps);
+    if (fromCamps) return fromCamps;
+    const tally = { men: 0, women: 0 };
+    for (const c of coaches) { const g = genderOfText(c.sport); if (g) tally[g] += 1; }
+    return tally.men > tally.women ? 'men' : tally.women > tally.men ? 'women' : '';
+  })();
+  const cfTeam = collegeTeam ?? cfTeamGuess;
   const cfCoachKey = cfSport.coach ? `${cfSport.coach}|${coachGender(cfSport, cfTeam)}` : '';
   useEffect(() => {
     if (loading || activeTab !== 'college' || !cfCoachKey || collegeCoaches.key === cfCoachKey) return;
@@ -3152,7 +3169,7 @@ export default function AppHome() {
     fetch(`/api/college-coaches?${new URLSearchParams({ sport, gender })}`, { cache: 'no-store' })
       .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, j })))
       .then(({ ok, j }) => {
-        if (!gone) setCollegeCoaches({ key: cfCoachKey, status: ok ? 'done' : 'error', allowed: !!j.allowed, results: ok ? j.results || [] : [] });
+        if (!gone) setCollegeCoaches({ key: cfCoachKey, status: ok ? 'done' : 'error', allowed: !!j.allowed, free: j.free || null, results: ok ? j.results || [] : [] });
       })
       .catch(() => { if (!gone) setCollegeCoaches({ key: cfCoachKey, status: 'error', allowed: false, results: [] }); });
     return () => { gone = true; };
@@ -3465,8 +3482,14 @@ export default function AppHome() {
   const cfAllowed = cfCoachesReady && collegeCoaches.allowed;
   // The roster's own spelling of each school, plus every coach address on
   // it, so a row can say it is already there.
-  const cfRosterSchools = new Set(coaches.flatMap((c) => schoolKeys(c.school)));
-  const cfRosterEmails = new Set(coaches.map((c) => String(c.email || '').trim().toLowerCase()).filter(Boolean));
+  const cfRosterBySchool = new Map();
+  for (const c of coaches) for (const k of schoolKeys(c.school)) if (!cfRosterBySchool.has(k)) cfRosterBySchool.set(k, c);
+  // Free plan: which way a row with a coach line looks (app/app/FinderRow.jsx).
+  // Locked once the roster holds ten or the ten free addresses are used.
+  const cfFree = cfCoachesReady && !cfAllowed ? collegeCoaches.free : null;
+  const cfFreeLeft = cfFree ? Math.max(0, cfFree.of - cfFree.used) : null;
+  const cfLocked = !cfAllowed && ((isFreeTier && spotsUsed >= FREE_COACH_LIMIT) || cfFreeLeft === 0);
+  const cfMode = cfAllowed ? 'full' : cfLocked ? 'locked' : 'free';
   // What the roster's sport field gets for a coach added from here.
   const cfRosterSport =
     finderSportForProfile(profile?.sport) === cfSport.value && profile?.sport
@@ -4609,12 +4632,21 @@ export default function AppHome() {
                   <b>Coach lines.</b> Read from each school’s own staff page, with the date we checked it. One
                   contact per school: the recruiting coordinator when the page lists one, otherwise the head
                   coach, or a program contact when no coach address is published. Coaches change jobs, so
-                  check the date. The coach lines are Coach Finder, part of the Athlete plans. On the Free plan,
-                  the add-coach form gives you the coach’s address for the first 10 schools you add.
+                  check the date. Every coach’s address at a glance is Coach Finder, part of Season Pass and the
+                  Athlete plans. On the Free plan, adding a school to your roster puts its verified coach email
+                  there, for up to 10 schools. Schools with no address on file never use one of the 10.
                 </p>
               )}
             </div>
           </details>
+
+          {cfFree && cfSport.coach && (
+            <div className="cf-freenote">
+              {cfLocked
+                ? <>You’ve used your <b>10 free coach emails</b>. Every school, staff page and roster link stays open, and Season Pass shows every coach’s address here.</>
+                : <>Free plan: add a school to your roster and its verified coach email shows there. <b>{cfFreeLeft} of 10</b> coach emails left.</>}
+            </div>
+          )}
 
           <div className="cf-panel">
             <div className={`cf-top${cfSport.team ? '' : ' cf-top-two'}`}>
@@ -4713,88 +4745,33 @@ export default function AppHome() {
           </div>
 
           {cfRows.slice(0, 200).map((r) => {
-            const best = cfAllowed ? r.coach?.best : null;
             const level = FINDER_DIVISIONS.includes(r.division) ? r.division : '';
             const staffPage = r.coach?.sourceUrl || r.staffUrl || staffDirectoryFor(r.school, { state: r.state, level: level || 'D1' });
-            const onRoster = schoolKeys(r.school).some((k) => cfRosterSchools.has(k));
+            const rosterCoach = schoolKeys(r.school).map((k) => cfRosterBySchool.get(k)).find(Boolean) || null;
             const teamRoster = cfSport.coach
-              ? rosterLinkFor(r.staffUrl || staffDirectoryFor(r.school, { state: r.state, level: level || 'D1' }), cfSport.coach, coachGender(cfSport, cfTeam))
+              ? rosterLinkFor(r.staffUrl || staffDirectoryFor(r.school, { state: r.state, level: level || 'D1' }), cfSport.coach, coachGender(cfSport, r.coach?.team || cfTeam))
               : '';
-            const coachOnRoster = best && cfRosterEmails.has(String(best.email || '').toLowerCase());
-            const added = collegeAdded[r.school];
+            const rowKey = `${r.school}|${r.state}`;
             return (
-              <div className="cf-row" key={`${r.school}|${r.state}`}>
-                <div className="cf-school">
-                  <div className="cf-name">{r.school}</div>
-                  {/* The staff page shows where it can't read as a way around
-                      the lock: as the source of a coach line the family can
-                      see, or as the place to look when there is no line. */}
-                  <div className="cf-meta">
-                    {[r.state, r.division === 'NCAA' ? 'NCAA' : r.division, r.conference].filter(Boolean).join(' · ')}
-                    {best && staffPage && (
-                      <>
-                        {' · '}
-                        <a className="cf-src" href={staffPage} target="_blank" rel="noopener noreferrer">staff page ↗</a>
-                      </>
-                    )}
-                    {best && r.coach.checkedAt ? ` · checked ${cfChecked(r.coach.checkedAt)}` : ''}
-                    {teamRoster && (
-                      <>
-                        {' · '}
-                        <a className="cf-src" href={teamRoster} target="_blank" rel="noopener noreferrer" title="Who's on the team now, and how many graduate">team roster ↗</a>
-                      </>
-                    )}
-                    {onRoster && <span className="cf-onlist"> · on your roster</span>}
-                  </div>
-                </div>
-                <div className="cf-coach">
-                  {best ? (
-                    <>
-                      <div className="cf-who">
-                        {best.kind === 'staff' && <span className="cf-staffnote">Program contact: </span>}
-                        <b>{best.name}</b>
-                        {best.title ? <span className="cf-title"> · {best.title}</span> : null}
-                      </div>
-                      <div className="cf-email">{best.email}</div>
-                    </>
-                  ) : r.coach && cfCoachesReady && !cfAllowed ? (
-                    <button type="button" className="cf-locked" onClick={() => setUpgradeReason('finder')}>
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <rect x="5" y="11" width="14" height="10" rx="2" />
-                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                      </svg>
-                      <span>
-                        {/* Not "coach and address": on every plan, Add to roster
-                            suggests this school's coach. What the plan adds is
-                            all of them at once. */}
-                        Every coach’s address at a glance on the Athlete plan
-                        {' · '}
-                        <span className="cf-locked-link">See plans</span>
-                      </span>
-                    </button>
-                  ) : !r.coach && cfCoachesReady && staffPage ? (
-                    <div className="cf-find">
-                      Find the coaches on the{' '}
-                      <a href={staffPage} target="_blank" rel="noopener noreferrer">staff page ↗</a>
-                    </div>
-                  ) : null}
-                </div>
-                <div className="cf-act">
-                  {coachOnRoster || added === 'ok' ? (
-                    <span className="cf-added">On roster ✓</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className={best ? 'btn gold small' : 'btn ghost small'}
-                      disabled={added === 'adding'}
-                      onClick={() => (best ? addFinderCoach(r, cfRosterSport) : quickAddCoachFromCollege(r.school, level))}
-                    >
-                      {added === 'adding' ? 'Adding…' : 'Add to roster'}
-                    </button>
-                  )}
-                  {added && added !== 'ok' && added !== 'adding' && <div className="cf-err">{added}</div>}
-                </div>
-              </div>
+              <FinderRow
+                key={rowKey}
+                r={{ ...r, level }}
+                mode={cfMode}
+                hasTeams={!!cfSport.team}
+                team={cfTeam}
+                staffPage={cfCoachesReady ? staffPage : ''}
+                teamRoster={teamRoster}
+                checked={cfChecked}
+                rosterCoach={rosterCoach}
+                added={collegeAdded[r.school]}
+                passOpen={cfPassOpen === rowKey}
+                viewCount={cfWithCoach}
+                onTogglePass={() => setCfPassOpen((cur) => (cur === rowKey ? null : rowKey))}
+                onAdd={(row) => addFinderCoach(row, cfRosterSport, cfSport.coach, cfTeam)}
+                onQuickAdd={quickAddCoachFromCollege}
+                onGetPass={() => startCheckout('season')}
+                onAllPlans={() => setActiveTab('plans')}
+              />
             );
           })}
           {cfRows.length > 200 && (

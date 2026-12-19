@@ -3967,3 +3967,15 @@ body:has([class*="__coachView"]) {
 .pass-box-actions .link-btn { font-size: 13px; color: var(--sub); }
 /* Public camp pages, "Further out" rows: what Season Pass adds (Dec 19, 2026). */
 .camp-later-lock { float: right; margin-left: 10px; font-size: 11.5px; font-weight: 700; color: #9a6f10; white-space: nowrap; }
+
+/* College Finder rows on the Free plan and rows with no address (Dec 19,
+   2026, app/app/FinderRow.jsx). Quiet text, the camp list's Season Pass
+   pill, and its box across the whole row. */
+.cf-muted { font-size: 0.8125rem; color: var(--sub); }
+.cf-muted a { color: var(--cf-gold-text); font-weight: 600; text-decoration: none; }
+.cf-muted a:hover { text-decoration: underline; }
+.cf-team { font-weight: 700; color: var(--ink); }
+.cf-passline { display: flex; }
+.cf-pass-box { grid-column: 1 / -1; margin-top: 0; font-size: 0.84375rem; line-height: 1.5; }
+.cf-freenote { font-size: 0.8125rem; color: var(--sub); margin: 0.375rem 0 0.75rem; }
+.cf-freenote b { color: var(--ink); }

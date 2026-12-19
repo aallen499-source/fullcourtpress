@@ -1,19 +1,19 @@
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { sportOf } from '@/lib/staff-page-parser';
-import { canUseFinder, buildResults, fetchContactRows } from '@/lib/coach-finder';
+import { buildResults, fetchContactRows } from '@/lib/coach-finder';
+import { finderAccess, freeState } from '@/lib/coach-reveals-db';
 
 // GET /api/college-coaches?sport=&gender=
 //
 // The coach line for the College Finder tab (lib/college-finder.js), one
 // best contact per school for one sport, every state and division (the tab
-// filters). The Athlete plans, the owner and accounts from before
-// 2026-11-11 get the coach's name, title and address. Everyone else gets
-// school, state and division only, so their rows can show "head coach and
-// address on the Athlete plan" where there is one and nothing where there
-// isn't, plus whether that contact is a coach or program staff and the
-// school's public staff page (the join key; free rows already link to it).
-// Never an address or a name for them.
+// filters). The Athlete plans, gifts, the owner and accounts from before
+// 2026-11-11 get the coach's name, title and address. A Free account gets
+// school, state, division, staff page, checked date and which team the line
+// is for, never a name or an address: Add to roster looks the coach up on
+// the server (/api/coach-finder/add) and spends one of the ten free
+// addresses there. "free" says how many of the ten are used.
 
 export const maxDuration = 30;
 
@@ -33,12 +33,7 @@ export async function GET(request) {
   const gender = ['men', 'women'].includes(q.get('gender')) ? q.get('gender') : '';
 
   const admin = createAdminClient();
-  const [{ data: me }, { data: sub }] = await Promise.all([
-    admin.from('profiles').select('id, created_at, is_owner').eq('id', user.id).maybeSingle(),
-    admin.from('subscriptions').select('status, current_period_end').eq('user_id', user.id).maybeSingle(),
-  ]);
-  const isPaid = !!sub && sub.status === 'active' && (!sub.current_period_end || new Date(sub.current_period_end) > new Date());
-  const allowed = canUseFinder({ isPaid, isOwner: !!me?.is_owner, createdAt: me?.created_at });
+  const allowed = await finderAccess(admin, user.id);
 
   const cacheKey = `${key}|${gender}`;
   let hit = CACHE.get(cacheKey);
@@ -49,16 +44,26 @@ export async function GET(request) {
     CACHE.set(cacheKey, hit);
   }
 
+  const team = (r) => (['men', 'women'].includes(r.best.gender) ? r.best.gender : gender || '');
   const results = allowed
     ? hit.results.map((r) => ({
-        school: r.school, state: r.state, division: r.division, sourceUrl: r.sourceUrl, checkedAt: r.checkedAt,
+        school: r.school, state: r.state, division: r.division, sourceUrl: r.sourceUrl, checkedAt: r.checkedAt, team: team(r),
         best: { name: r.best.name, title: r.best.title || '', email: r.best.email, kind: r.best.kind || 'coach' },
         more: Math.max(0, (r.coachesWithAddress || 0) - 1),
       }))
-    : hit.results.map((r) => ({ school: r.school, state: r.state, division: r.division, sourceUrl: r.sourceUrl, kind: r.best.kind || 'coach' }));
+    : hit.results.map((r) => ({
+        school: r.school, state: r.state, division: r.division, sourceUrl: r.sourceUrl, checkedAt: r.checkedAt, team: team(r),
+        kind: r.best.kind || 'coach', hasEmail: true,
+      }));
+
+  let free = null;
+  if (!allowed) {
+    const st = await freeState(admin, user.id, '', { unlimited: false });
+    free = st.unlimited ? null : { used: st.used, of: st.of };
+  }
 
   return Response.json(
-    { sport: key, gender, allowed, truncated: hit.truncated, results },
+    { sport: key, gender, allowed, free, truncated: hit.truncated, results },
     { headers: { 'Cache-Control': 'private, max-age=300' } }
   );
 }

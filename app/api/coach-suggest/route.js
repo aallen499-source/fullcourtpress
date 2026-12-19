@@ -3,8 +3,8 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { staffDirectoryFor } from '@/lib/staff-directory';
 import { sportOf } from '@/lib/staff-page-parser';
 import { chooseSuggestion } from '@/lib/coach-suggest';
-import { canUseFinder } from '@/lib/coach-finder';
-import { FREE_ADDRESSES, revealKey, revealState, withoutEmails } from '@/lib/coach-reveals';
+import { FREE_ADDRESSES, revealKey, withoutEmails } from '@/lib/coach-reveals';
+import { freeState } from '@/lib/coach-reveals-db';
 
 // GET  /api/coach-suggest?school=&level=&sport=&gender=
 // POST /api/coach-suggest  { school, level, sport, gender }   ("Use this address")
@@ -58,35 +58,6 @@ async function lookup(request, params) {
   const picked = chooseSuggestion(data || [], { gender });
   const reason = picked.best ? 'ok' : picked.unlisted.length ? 'unlisted' : 'none';
   return { user, admin, school, level, url, key, picked, reason };
-}
-
-/** Unlimited, or the Free plan's spent pages (seeded once from the roster). */
-async function freeState(admin, userId, page) {
-  const [{ data: me }, { data: sub }] = await Promise.all([
-    admin.from('profiles').select('created_at, is_owner').eq('id', userId).maybeSingle(),
-    admin.from('subscriptions').select('status, current_period_end').eq('user_id', userId).maybeSingle(),
-  ]);
-  const isPaid = !!sub && sub.status === 'active' && (!sub.current_period_end || new Date(sub.current_period_end) > new Date());
-  if (canUseFinder({ isPaid, isOwner: !!me?.is_owner, createdAt: me?.created_at })) return { unlimited: true };
-
-  let { data: rows, error } = await admin.from('coach_reveals').select('page').eq('user_id', userId);
-  if (error) return { unlimited: true }; // table not created yet: no limit, as before
-
-  // First time for this account: the schools already on its roster count,
-  // so a family that built its list before the limit starts where it is.
-  if (!rows.length) {
-    const { data: roster } = await admin.from('coaches').select('school, level').eq('user_id', userId);
-    const seed = new Map();
-    for (const c of roster || []) {
-      const k = revealKey(staffDirectoryFor(c.school, { level: c.level }));
-      if (k && !seed.has(k)) seed.set(k, { user_id: userId, page: k, school: c.school });
-    }
-    if (seed.size) {
-      await admin.from('coach_reveals').upsert([...seed.values()], { onConflict: 'user_id,page', ignoreDuplicates: true });
-      rows = [...seed.values()];
-    }
-  }
-  return { unlimited: false, taken: rows.map((r) => r.page), ...revealState(rows.map((r) => r.page), page) };
 }
 
 export async function GET(request) {
