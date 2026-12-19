@@ -140,6 +140,11 @@ function Card({ person, limit, onReply }) {
       <div className={styles.actions}>
         {state === 'sent' && !resend ? (
           <span className={styles.done}>{note || 'Sent'}</span>
+        ) : person.hold ? (
+          <>
+            <span className={styles.note}>{person.hold}</span>
+            {drafted && <button className={styles.ghost} onClick={skip}>Skip</button>}
+          </>
         ) : armed ? (
           <>
             <button className={styles.send} onClick={() => send(resend)} disabled={state === 'sending'}>

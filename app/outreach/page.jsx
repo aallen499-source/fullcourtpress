@@ -5,7 +5,7 @@ import { wallDraft, stalledDraft, unsentDraft, FREE_COACH_LIMIT } from '@/lib/ou
 import OutreachClient from './OutreachClient';
 import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
 import { describeFacts, familyCheck, SITE_EMAIL_FIELDS, SITE_EMAIL_GAP_DAYS } from '@/lib/list-check';
-import { describeGiftFacts } from '@/lib/gift-notes';
+import { describeGiftFacts, giftCheckInHold } from '@/lib/gift-notes';
 import { numbersForPage, describeDetails } from '@/lib/weekly-read';
 import { followUpNote, FOLLOW_UP_DAYS, WEEKLY_LIMIT, STATE_NAMES, PARTNER_KINDS } from '@/lib/partner-finder';
 import { stripeOrNull, codeUsage, KNOWN_PARTNERS } from '@/lib/partner-codes';
@@ -76,7 +76,7 @@ where id = '${user.id}';`}
     await Promise.all([
       admin.from('profiles').select('id, name, login_email, public_published, published_at, created_at, is_owner, role, free_limit_email_at, grad_year, email_reminders, parent_email, parent_confirmed_email, challenge_started_at, challenge_day, email_challenge, challenge_day_sent_at, setup_nudge1_at, setup_nudge2_at, first_email_nudge1_at, first_email_nudge2_at'),
       admin.from('coaches').select('user_id, status, school, tier, last_emailed_at, created_at'),
-      admin.from('subscriptions').select('user_id, plan, status, current_period_end, updated_at'),
+      admin.from('subscriptions').select('user_id, plan, status, current_period_end, updated_at, reminder_sent_at'),
       admin.from('outreach_sends').select('user_id, kind, sent_at, to_email'),
       // Drafts from the morning list check (lib/list-notes.js), plus the ones
       // sent in the last few days so a sent card doesn't just vanish. Null,
@@ -230,7 +230,12 @@ where id = '${user.id}';`}
     .filter(Boolean)
     .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0));
   const list = drafts.filter((d) => d.kind === 'list');
-  const giftEnd = drafts.filter((d) => d.kind === 'gift_end');
+  // A check-in never lands next to the automatic gift-ending email (Dec 19,
+  // 2026: two emails in one day read as a sales push). See giftCheckInHold.
+  const giftNow = nowMsFn();
+  const giftEnd = drafts
+    .filter((d) => d.kind === 'gift_end')
+    .map((d) => (d.sentAt ? d : { ...d, hold: giftCheckInHold((subs || []).filter((s) => s.user_id === d.id), giftNow) }));
 
   // Published a profile and never wrote to a coach (2026-12-19). On Dec 19
   // that was 49 of the 64 published profiles, nearly all published inside

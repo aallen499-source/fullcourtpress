@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
+import { giftCheckInHold } from '@/lib/gift-notes';
 
 // Sends one personal email to one family, from the owner's own address.
 //
@@ -39,6 +40,15 @@ export async function POST(request) {
   // say who this goes to, so an edited or stale client can't misdirect it.
   const to = await authEmailFor(admin, userId);
   if (!to) return Response.json({ error: 'That account has no email address.' }, { status: 400 });
+
+  // A gift check-in never goes next to the automatic gift email (added
+  // 2026-12-19, lib/gift-notes.js giftCheckInHold). The page hides the button
+  // too; this catches a page left open across the line.
+  if (kind === 'gift_end') {
+    const { data: subs } = await admin.from('subscriptions').select('plan, current_period_end, reminder_sent_at').eq('user_id', userId);
+    const hold = giftCheckInHold(subs || []);
+    if (hold) return Response.json({ error: hold }, { status: 409 });
+  }
 
   // Sending to yourself is how she tests the wording, so it stays allowed.
   if (!again) {
