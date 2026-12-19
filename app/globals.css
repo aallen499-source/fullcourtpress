@@ -1468,7 +1468,7 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
 }
 .cf-name { font-size: 0.9375rem; font-weight: 700; }
 .cf-meta { font-size: 0.78125rem; color: var(--sub); margin-top: 0.125rem; }
-.cf-src { color: var(--cf-gold-text); text-decoration: none; }
+.cf-src { color: var(--cf-gold-text); text-decoration: none; white-space: nowrap; }
 .cf-src:hover { text-decoration: underline; }
 .cf-onlist { color: var(--cf-gold-text); font-weight: 600; }
 .cf-coach { font-size: 0.84375rem; min-width: 0; }

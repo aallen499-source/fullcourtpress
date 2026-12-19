@@ -17,7 +17,7 @@ import { danceSchools } from '@/lib/college-dance-data';
 import { SCHOOL_STATES } from '@/lib/college-states';
 import { QUESTIONNAIRES } from '@/lib/questionnaires';
 import { isShowcase, isListable, namedPrograms } from '@/lib/showcases';
-import { listMatches, schoolKey, genderOfText, athleteGenderFrom } from '@/lib/list-matches';
+import { listMatches, schoolKey, genderOfText, athleteGenderFrom, sportOfText } from '@/lib/list-matches';
 import { matchQuestionnaire } from '@/lib/questionnaire-match';
 import CoachSuggestion from './CoachSuggestion';
 import QuestionnaireKit from './QuestionnaireKit';
@@ -31,6 +31,7 @@ import { hasPaidAccess, isGiftPlan, isInvitePlan, isFixedTerm } from '@/lib/plan
 import { checkoutUrl, maskEmail } from '@/lib/checkout-link';
 import { monthlyChecklist, checklistAutoDone, resolveChecklist, lastContactAt } from '@/lib/monthly-checklist';
 import { staffDirectoryFor, staffSearchFor } from '@/lib/staff-directory';
+import { rosterLinkFor } from '@/lib/roster-links';
 import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender, finderSportForProfile, mergeFinderRows, filterFinderRows, divisionChips } from '@/lib/college-finder';
 import { schoolKeys } from '@/lib/coach-finder';
 import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom, questionnaireSent } from '@/lib/landing-school';
@@ -4155,6 +4156,18 @@ export default function AppHome() {
                       <div className="name-sub">
                         {c.sport || ''} {c.sport && c.level ? '·' : ''} {c.level || ''}
                       </div>
+                      {(() => {
+                        const team = rosterLinkFor(
+                          staffDirectoryFor(c.school, { level: c.level }),
+                          sportOfText(c.sport) || sportOfText(profile?.sport),
+                          genderOfText(c.sport) || genderOfText(profile?.sport),
+                        );
+                        return team ? (
+                          <a className="name-sub staff-link" href={team} target="_blank" rel="noopener noreferrer" title="Who's on the team now, and how many graduate">
+                            Team roster ↗
+                          </a>
+                        ) : null;
+                      })()}
                     </td>
                     <td>
                       <select
@@ -4655,6 +4668,9 @@ export default function AppHome() {
             const level = FINDER_DIVISIONS.includes(r.division) ? r.division : '';
             const staffPage = r.coach?.sourceUrl || r.staffUrl || staffDirectoryFor(r.school, { state: r.state, level: level || 'D1' });
             const onRoster = schoolKeys(r.school).some((k) => cfRosterSchools.has(k));
+            const teamRoster = cfSport.coach
+              ? rosterLinkFor(r.staffUrl || staffDirectoryFor(r.school, { state: r.state, level: level || 'D1' }), cfSport.coach, coachGender(cfSport, cfTeam))
+              : '';
             const coachOnRoster = best && cfRosterEmails.has(String(best.email || '').toLowerCase());
             const added = collegeAdded[r.school];
             return (
@@ -4673,6 +4689,12 @@ export default function AppHome() {
                       </>
                     )}
                     {best && r.coach.checkedAt ? ` · checked ${cfChecked(r.coach.checkedAt)}` : ''}
+                    {teamRoster && (
+                      <>
+                        {' · '}
+                        <a className="cf-src" href={teamRoster} target="_blank" rel="noopener noreferrer" title="Who's on the team now, and how many graduate">team roster ↗</a>
+                      </>
+                    )}
                     {onRoster && <span className="cf-onlist"> · on your roster</span>}
                   </div>
                 </div>
