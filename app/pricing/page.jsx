@@ -89,7 +89,7 @@ export default function PricingPage() {
           <div className={styles.other}>
             <b>{team.name} · {team.price} {team.cadence}</b>
             <p>{team.blurb} One invoice for the program.</p>
-            <Link href="/signin?intent=new">Get started →</Link>
+            <Link href="/teams">How the Team plan works →</Link>
           </div>
         )}
         {/* The Season Pass as a gift (Dec 2026, /gift): bought without an

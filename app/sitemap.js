@@ -44,6 +44,7 @@ export default async function sitemap() {
         priority: 0.8,
       })),
     { url: `${SITE}/pricing`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${SITE}/teams`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${SITE}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${SITE}/resources`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
     ...GUIDES.map((g) => ({ url: `${SITE}/resources/${g.slug}`, lastModified: new Date(`${g.updated}T00:00:00Z`), changeFrequency: 'monthly', priority: 0.8 })),

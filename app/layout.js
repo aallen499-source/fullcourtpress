@@ -75,6 +75,8 @@ export default function RootLayout({ children }) {
               interested, so the cost here is close to zero. */}
           <a href="https://www.skool.com/recruitgrid-families-7705/about" target="_blank" rel="noopener noreferrer">Community</a>
           <span aria-hidden="true">·</span>
+          <Link href="/teams">For clubs</Link>
+          <span aria-hidden="true">·</span>
           <Link href="/about">About</Link>
           <span aria-hidden="true">·</span>
           <Link href="/privacy">Privacy Policy</Link>

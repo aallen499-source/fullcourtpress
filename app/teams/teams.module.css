@@ -1,0 +1,67 @@
+/* /teams, the Team / Club plan page (Dec 19 2026). Mockup:
+   Desktop/recruitgrid-graphics/mockups/teams-page. Sits in the warm public
+   scope (app/globals.css), which supplies --paper, --line, --ink, --sub and
+   the serif h1 and h2. */
+.wrap { max-width: 1080px; margin: 0 auto; padding: 56px 24px 70px; }
+.eyebrow { font-size: 12.5px; font-weight: 800; letter-spacing: 1.4px; color: var(--gold-dim); text-transform: uppercase; }
+.wrap h1 { font-family: var(--serif); font-weight: 500; font-size: 46px; line-height: 1.08; margin: 10px 0 0; max-width: 17ch; }
+.wrap h2 { font-family: var(--serif); font-weight: 500; font-size: 30px; margin: 0 0 6px; }
+.lede { font-size: 18px; line-height: 1.6; color: var(--sub); max-width: 60ch; margin: 16px 0 26px; }
+.hero { display: grid; grid-template-columns: 1.25fr 1fr; gap: 40px; align-items: start; }
+.btns { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn { display: inline-block; background: var(--gold); color: #17181a; font-weight: 700; font-size: 15.5px; padding: 13px 20px; border-radius: 9px; }
+.btn.ghost { background: var(--paper); border: 1px solid var(--line-strong); }
+.pricecard { background: var(--paper); border: 1px solid var(--line-strong); border-radius: 14px; padding: 26px 26px 22px; }
+.pricecard .name { font-size: 15px; font-weight: 600; }
+.pricecard .price { font-family: var(--serif); font-size: 48px; line-height: 1.1; margin-top: 6px; }
+.pricecard .price small { font-family: var(--font-body), sans-serif; font-size: 15px; color: var(--sub); }
+.pricecard ul { list-style: none; padding: 0; margin: 14px 0 0; font-size: 14.5px; }
+.pricecard li { padding: 9px 0; border-top: 1px solid var(--line); }
+.pricecard .more { margin-top: 14px; font-size: 13.5px; color: var(--sub); background: #fbf4e2; border-radius: 9px; padding: 10px 12px; }
+.pricecard .more b { color: var(--ink); }
+.section { margin-top: 64px; }
+.sub { color: var(--sub); font-size: 16px; line-height: 1.55; margin: 0 0 22px; max-width: 62ch; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.stepcol { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.stepcol h3 { margin: 0 0 4px; font-size: 18px; }
+.stepcol .who { font-size: 12px; font-weight: 800; letter-spacing: 1.2px; color: var(--gold-dim); text-transform: uppercase; }
+.wrap ol { list-style: decimal; padding-left: 20px; margin: 12px 0 16px; font-size: 15px; line-height: 1.6; }
+.shot { background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 13px 14px; box-shadow: 0 6px 18px rgba(60,40,0,.06); }
+.shot-label { font-size: 10.5px; font-weight: 800; letter-spacing: 1px; color: var(--gold-dim); text-transform: uppercase; margin-bottom: 8px; }
+.hint { font-size: 12.5px; color: #666; line-height: 1.45; }
+.row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.input { flex: 1; border: 1px solid #d9d2c2; border-radius: 7px; padding: 7px 9px; font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: 2px; font-size: 13px; }
+.mini { background: var(--gold); font-weight: 800; font-size: 12px; border-radius: 7px; padding: 7px 12px; }
+.mini.ghost { background: #fff; border: 1px solid #d9d2c2; font-weight: 700; }
+.member { display: flex; justify-content: space-between; font-size: 13px; padding: 7px 0; border-bottom: 1px solid #f0ebe0; }
+.member:last-child { border: 0; }
+.member a { color: var(--gold-dim); font-weight: 700; }
+.member .muted { color: #999; font-size: 12px; }
+.ok { font-size: 12.5px; color: #2f7a4b; font-weight: 700; }
+.gets { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; background: var(--paper); }
+.gets div { padding: 18px 20px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; color: var(--sub); }
+.gets div:nth-child(3n) { border-right: 0; }
+.gets div:nth-last-child(-n+3) { border-bottom: 0; }
+.gets b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 3px; }
+.privacy { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.privacy div { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; font-size: 15px; line-height: 1.55; }
+.privacy b { display: block; margin-bottom: 4px; }
+.privacy .y b { color: #2f7a4b; } .privacy .n b { color: #8a5a00; }
+.faq details { border-top: 1px solid var(--line); padding: 14px 0; font-size: 15.5px; }
+.faq details:last-child { border-bottom: 1px solid var(--line); }
+.faq summary { font-weight: 600; cursor: pointer; }
+.faq p { color: var(--sub); line-height: 1.6; margin: 8px 0 0; }
+.end { margin-top: 60px; background: #17181a; color: #fff; border-radius: 16px; padding: 34px 32px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+.end h2 { color: #fff; margin: 0; }
+.end p { color: #c9c3b6; margin: 6px 0 0; font-size: 15px; }
+@media (max-width: 760px) {
+  .wrap { padding: 34px 18px 50px; }
+  .wrap h1 { font-size: 34px; } .hero, .steps, .privacy { grid-template-columns: 1fr; } .gets { grid-template-columns: 1fr; }
+  .gets div { border-right: 0 !important; border-bottom: 1px solid var(--line) !important; } .gets div:last-child { border-bottom: 0 !important; }
+  .section { margin-top: 46px; } .end { padding: 26px 22px; }
+}
+.link { color: var(--gold-dim); font-weight: 700; }
+.pricecard .more a { color: var(--gold-dim); font-weight: 600; }
+.btn { text-decoration: none; }
+.endTitle { font-family: var(--serif); font-weight: 500; font-size: 30px; line-height: 1.15; color: #fff; }
+.wrap ol li { list-style: decimal; display: list-item; }

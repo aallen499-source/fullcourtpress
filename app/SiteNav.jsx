@@ -24,7 +24,7 @@ import { createClient } from '@/lib/supabase-browser';
 // The quiz is a focused, one-question-at-a-time page opened from social links,
 // so it keeps its own minimal header rather than the full bar.
 const APP_PAGES = ['/app', '/auth', '/api', '/quiz'];
-const PUBLIC_PREFIXES = ['/resources', '/camps', '/questionnaires', '/coaches', '/pricing', '/about', '/privacy', '/terms', '/parent', '/unsubscribe', '/signin'];
+const PUBLIC_PREFIXES = ['/resources', '/camps', '/questionnaires', '/coaches', '/pricing', '/teams', '/about', '/privacy', '/terms', '/parent', '/unsubscribe', '/signin'];
 
 export default function SiteNav() {
   const pathname = usePathname() || '/';

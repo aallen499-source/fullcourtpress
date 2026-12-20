@@ -738,7 +738,18 @@ export default function AppHome() {
         !(coachesRes.data || []).length &&
         !(filmRes.data || []).length &&
         !(campsRes.data || []).length;
-      if (brandNew) setActiveTab('camps');
+      // "Start as a club coach" on /teams (Dec 19 2026): a brand-new account
+      // starts as a club coach on the Team tab, where the Team plan is.
+      let coachIntent = false;
+      try { coachIntent = localStorage.getItem('rg-intent') === 'coach'; } catch { /* no storage */ }
+      if (brandNew && coachIntent && !p.role) {
+        const { error: roleErr } = await supabase.from('profiles').upsert({ id: authedUser.id, role: 'coach' }, { onConflict: 'id' });
+        if (!roleErr) p.role = 'coach';
+      }
+      if (coachIntent) {
+        try { localStorage.removeItem('rg-intent'); } catch { /* nothing to clear */ }
+      }
+      if (brandNew) setActiveTab(p.role === 'coach' ? 'team' : 'camps');
       // Camps stays the page underneath — the setup is offered on top of it,
       // once, with "Look around first" as a real option.
       let setupSeen = false;

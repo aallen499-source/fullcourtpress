@@ -73,6 +73,11 @@ export default function SignIn() {
         .then((d) => { if (d?.school?.name) setTrack({ slug: tracked, name: d.school.name }); })
         .catch(() => {});
     }
+    // "Start as a club coach" on /teams: the new account starts as a coach.
+    if (params.get('intent') === 'coach') {
+      setIsNewIntent(true);
+      try { localStorage.setItem('rg-intent', 'coach'); } catch { /* no storage */ }
+    }
     if (params.get('intent') === 'parent') {
       setIsParent(true);
       try { localStorage.setItem('rg-intent', 'parent'); } catch { /* no storage */ }
