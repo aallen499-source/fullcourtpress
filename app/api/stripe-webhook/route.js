@@ -291,6 +291,20 @@ export async function POST(request) {
           currentPeriodEnd = subscriptionPeriodEndISO(sub);
         } else {
           currentPeriodEnd = fixedDurationEndISO(planName, full.created);
+          // A club renewing before its season ends keeps the days it has
+          // left: the new season starts at the old end, not today.
+          if (userId && /team.*club/i.test(planName)) {
+            const { data: prior } = await supabaseAdmin
+              .from('subscriptions')
+              .select('plan, status, current_period_end')
+              .eq('user_id', userId)
+              .maybeSingle();
+            const priorEnd = prior?.current_period_end ? new Date(prior.current_period_end) : null;
+            if (prior?.status === 'active' && /team.*club/i.test(prior.plan || '') && priorEnd && priorEnd > new Date()) {
+              priorEnd.setMonth(priorEnd.getMonth() + 4);
+              currentPeriodEnd = priorEnd.toISOString();
+            }
+          }
         }
 
         await upsertSubscription(supabaseAdmin, {

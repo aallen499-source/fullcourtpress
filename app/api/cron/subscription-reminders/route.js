@@ -39,14 +39,41 @@ function emailFor(plan, endDate) {
   const formatted = new Date(endDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const isFixedTerm = (plan || '').toLowerCase().includes('season') || (plan || '').toLowerCase().includes('team');
 
+  // Team plans (Dec 19 2026): the athlete didn't pay, their coach did, so
+  // they hear that the team's season ends and they can ask the coach or
+  // pick their own plan. The coach hears that renewing keeps the athletes.
+  const lowerPlan = (plan || '').toLowerCase();
+  if (lowerPlan === 'team member') {
+    return {
+      subject: `Your team's RecruitGrid season ends ${formatted}`,
+      html: `
+        <p>Hi! A quick heads up that your team's RecruitGrid plan, the one your coach set up, ends on <b>${formatted}</b>.</p>
+        <p>After that your account moves to the Free plan. Everything you've added stays: your coaches, notes, film and profile.
+        The Free plan holds 10 coaches and 2 uploaded videos, and camp prices, sign-up links and Coach Finder are on the paid plans.</p>
+        <p>If your coach renews the team, your access carries on by itself. You can also pick your own plan any time at
+        <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → Plans.</p>
+      `,
+    };
+  }
+  if (/team.*club/.test(lowerPlan)) {
+    return {
+      subject: `Your Team / Club season ends ${formatted}`,
+      html: `
+        <p>Hi! A quick heads up that your <b>Team / Club</b> plan on RecruitGrid ends on <b>${formatted}</b>. It doesn't auto-renew.</p>
+        <p>After that date your athletes move to the Free plan. Everything they've added stays, and your team and invite code stay too.
+        If you renew, every athlete on your team gets the new season automatically, with nothing for them to do.</p>
+        <p>To renew, head to <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → Team.</p>
+      `,
+    };
+  }
   if (isFixedTerm) {
     return {
       subject: `Your ${plan} access ends ${formatted}`,
       html: `
         <p>Hey, quick heads up that your <b>${plan}</b> access on RecruitGrid ends on <b>${formatted}</b>.</p>
         <p>This plan doesn't auto-renew, so once that date passes you'll drop back to the Free plan's limits
-        (10 coaches, 2 uploaded videos, and no verified camp list; film links stay unlimited).
-        If you want to keep full access, head to
+        (10 coaches and 2 uploaded videos; camp prices, sign-up links and Coach Finder are on the paid plans).
+        Everything you've added stays. If you want to keep full access, head to
         <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → Plans to renew.</p>
       `,
     };

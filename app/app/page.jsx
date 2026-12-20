@@ -6140,6 +6140,29 @@ export default function AppHome() {
               <div className="hint" style={{ marginBottom: 12 }}>
                 <b>{team.name}:</b> share this invite code with your athletes so they can join.
               </div>
+              {/* The season's end, and a way to renew (Dec 19 2026). Renewing
+                  early keeps the days left; every athlete on the team moves
+                  to the new end on their own (Stripe webhook). */}
+              {(() => {
+                const end = subscription?.current_period_end ? new Date(subscription.current_period_end) : null;
+                const days = end ? Math.ceil((end - loadedAt) / 86400000) : null;
+                const when = end ? end.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+                if (hasTeamPass && (days === null || days > 30)) {
+                  return end ? <div className="hint" style={{ marginBottom: 12 }}>Your season runs until {when}.</div> : null;
+                }
+                return (
+                  <div className="migrate-prompt" style={{ marginBottom: 16 }}>
+                    <div className="hint" style={{ marginBottom: 8 }}>
+                      {hasTeamPass
+                        ? <>Your season ends <b>{when}</b>. Renew now and the new season starts the day this one ends, for every athlete on your team.</>
+                        : <>Your Team plan has ended{when ? <> ({when})</> : null}, so your athletes are on the Free plan and new athletes can’t join. Renew and everyone on your team gets the full plan again.</>}
+                    </div>
+                    <button type="button" className="btn gold small" onClick={() => startCheckout('team')}>
+                      Renew for another season · $360
+                    </button>
+                  </div>
+                );
+              })()}
               <div className="field" style={{ marginBottom: 20 }}>
                 <label>Invite code</label>
                 <div style={{ display: 'flex', gap: 8 }}>
