@@ -57,6 +57,7 @@ export default function TeamsPage() {
           </p>
           <div className={styles.btns}>
             <Link href={START} className={styles.btn}>Start as a club coach</Link>
+            <Link href="/teams/demo" className={`${styles.btn} ${styles.ghost}`}>Try the live demo</Link>
             <a href="/team-guide.pdf" className={`${styles.btn} ${styles.ghost}`} target="_blank" rel="noopener noreferrer">
               Download the one-page guide
             </a>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // The club coach's Team tab (Dec 19 2026, mockup: Desktop/recruitgrid-
 // graphics/mockups/coach-platform). Everything comes from /api/team:
@@ -15,22 +15,35 @@ function fmtDate(d, opts = { month: 'long', day: 'numeric', year: 'numeric' }) {
   return d ? new Date(d).toLocaleDateString('en-US', opts) : '';
 }
 
-export default function CoachTeam({ sport, loadedAt, onRenew }) {
-  const [data, setData] = useState(null);
+// `demo` (the /teams/demo page): made-up data, nothing fetched or saved;
+// the buttons change the page only. `links` points Team page / QR sheet
+// somewhere else (the demo's own sections).
+export default function CoachTeam({ sport, loadedAt, onRenew, demo = null, links = null }) {
+  const [data, setData] = useState(() => (demo ? structuredClone(demo) : null));
+  const demoIds = useRef(0);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState('');
   const [copied, setCopied] = useState('');
 
   const load = useCallback(() => {
+    if (demo) return;
     fetch('/api/team', { cache: 'no-store' })
       .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
       .then(({ ok, j }) => (ok ? setData(j) : setError(j.error || 'Could not load your team.')))
       .catch(() => setError('Could not load your team. Check your connection.'));
-  }, []);
+  }, [demo]);
   useEffect(() => { load(); }, [load]);
 
   async function act(action, extra = {}) {
+    if (demo) {
+      if (action === 'post_update') return { ok: true, update: { id: `demo-${(demoIds.current += 1)}`, body: String(extra.body || '').trim(), created_at: new Date().toISOString(), seen: 0 } };
+      if (action === 'remove') { setData((d) => ({ ...d, members: d.members.filter((m) => m.id !== extra.userId) })); return { ok: true }; }
+      if (action === 'new_code') return { ok: true, code: 'R4WN8P' };
+      if (action === 'rename') return { ok: true, name: String(extra.name || '').trim() };
+      if (action === 'weekly') return { ok: true, weeklyEmail: !!extra.on };
+      return { ok: true };
+    }
     setBusy(action);
     setError('');
     try {
@@ -56,7 +69,9 @@ export default function CoachTeam({ sport, loadedAt, onRenew }) {
 
   const { team, season, members, totals, updates } = data;
   const inviteLink = `${SITE}/t/${team.code}`;
-  const pageLink = team.slug ? `/team/${team.slug}` : '';
+  const pageLink = links?.page || (team.slug ? `/team/${team.slug}` : '');
+  const qrLink = links?.qr || (team.slug ? `/team/${team.slug}/qr` : '');
+  const newTab = (href) => (href.startsWith('#') ? {} : { target: '_blank', rel: 'noopener noreferrer' });
   const end = season.end ? new Date(season.end) : null;
   const daysLeft = end ? Math.ceil((end - loadedAt) / 86400000) : null;
   const active = season.status === 'active' && /team.*club/i.test(season.plan) && (daysLeft === null || daysLeft > 0);
@@ -73,8 +88,8 @@ export default function CoachTeam({ sport, loadedAt, onRenew }) {
           </div>
         </div>
         <div className="ct-head-btns">
-          {pageLink && <a className="btn ghost small" href={pageLink} target="_blank" rel="noopener noreferrer">Team page ↗</a>}
-          {pageLink && <a className="btn ghost small" href={`${pageLink}/qr`} target="_blank" rel="noopener noreferrer">Print QR sheet</a>}
+          {pageLink && <a className="btn ghost small" href={pageLink} {...newTab(pageLink)}>Team page ↗</a>}
+          {qrLink && <a className="btn ghost small" href={qrLink} {...newTab(qrLink)}>Print QR sheet</a>}
           <button type="button" className="btn gold small" onClick={() => document.getElementById('ct-invite')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
             Invite athletes
           </button>
@@ -119,7 +134,7 @@ export default function CoachTeam({ sport, loadedAt, onRenew }) {
                     <b>{m.name || '(no name yet)'}</b>
                     <small>{[m.gradYear, m.position].filter(Boolean).join(' · ')}</small>
                   </span>
-                  <span>{m.profile ? <a className="ct-link" href={m.profile} target="_blank" rel="noopener noreferrer">View ↗</a> : <span className="muted">Not yet</span>}</span>
+                  <span>{m.profile ? <a className="ct-link" href={m.profile} {...newTab(m.profile)}>View ↗</a> : <span className="muted">Not yet</span>}</span>
                   {m.shared ? (
                     <>
                       <span className="n" data-k="Schools">{m.numbers.schools}</span>
