@@ -30,7 +30,7 @@ returns table(team_id uuid, team_name text)
 language plpgsql
 security definer
 set search_path = public
-as $$
+as $fn$
 declare
   target_team_id uuid;
   target_team_name text;
@@ -66,7 +66,7 @@ begin
 
   return query select target_team_id, target_team_name;
 end;
-$$;
+$fn$;
 
 -- ============================================================
 -- VERIFY: should return one row, "team plan can create team", INSERT
