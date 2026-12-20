@@ -153,6 +153,11 @@
   color: var(--ink);
 }
 
+.sep { color: var(--sub); }
+.other a.quiet { font-weight: 500; color: var(--sub); }
+.other p.more { margin: 10px 0 0; font-size: 13.5px; }
+.other p.more a { font-size: 13.5px; }
+
 .qa {
   display: grid;
   grid-template-columns: 1fr 1fr;

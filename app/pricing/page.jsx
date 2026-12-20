@@ -88,8 +88,13 @@ export default function PricingPage() {
         {team && (
           <div className={styles.other}>
             <b>{team.name} · {team.price} {team.cadence}</b>
-            <p>{team.blurb} One invoice for the program.</p>
-            <Link href="/teams">How the Team plan works →</Link>
+            <p>{team.blurb} One invoice for the program. Coaches see their team’s progress, post updates and get a team page for tournaments.</p>
+            <Link href="/teams/demo">Try the live demo →</Link>
+            <span className={styles.sep}> · </span>
+            <Link href="/teams" className={styles.quiet}>How it works</Link>
+            <p className={styles.more}>
+              More than 12 athletes or a school program? <a href="mailto:info@recruitgrid.app?subject=School%20or%20club%20plan">Email us</a>.
+            </p>
           </div>
         )}
         {/* The Season Pass as a gift (Dec 2026, /gift): bought without an
