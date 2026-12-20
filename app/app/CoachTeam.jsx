@@ -1,0 +1,261 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+// The club coach's Team tab (Dec 19 2026, mockup: Desktop/recruitgrid-
+// graphics/mockups/coach-platform). Everything comes from /api/team:
+// the progress board is counts only, from athletes who chose to share.
+// The yellow notes ("No emails yet", "Quiet 2 weeks") are for the coach;
+// athletes never see them.
+
+const SITE = 'https://recruitgrid.app';
+const LIMIT = 12;
+
+function fmtDate(d, opts = { month: 'long', day: 'numeric', year: 'numeric' }) {
+  return d ? new Date(d).toLocaleDateString('en-US', opts) : '';
+}
+
+export default function CoachTeam({ sport, loadedAt, onRenew }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState('');
+  const [copied, setCopied] = useState('');
+
+  const load = useCallback(() => {
+    fetch('/api/team', { cache: 'no-store' })
+      .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => (ok ? setData(j) : setError(j.error || 'Could not load your team.')))
+      .catch(() => setError('Could not load your team. Check your connection.'));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function act(action, extra = {}) {
+    setBusy(action);
+    setError('');
+    try {
+      const r = await fetch('/api/team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...extra }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error || 'That didn’t work. Try again.'); return null; }
+      return j;
+    } catch {
+      setError('That didn’t work. Check your connection.');
+      return null;
+    } finally {
+      setBusy('');
+    }
+  }
+
+  function copy(text, what) {
+    navigator.clipboard?.writeText(text).then(() => { setCopied(what); setTimeout(() => setCopied(''), 2000); }).catch(() => {});
+  }
+
+  if (!data) {
+    return <div className="hint">{error || 'Loading your team…'}</div>;
+  }
+
+  const { team, season, members, totals, updates } = data;
+  const inviteLink = `${SITE}/t/${team.code}`;
+  const pageLink = team.slug ? `/team/${team.slug}` : '';
+  const end = season.end ? new Date(season.end) : null;
+  const daysLeft = end ? Math.ceil((end - loadedAt) / 86400000) : null;
+  const active = season.status === 'active' && /team.*club/i.test(season.plan) && (daysLeft === null || daysLeft > 0);
+
+  return (
+    <div className="ct">
+      <div className="ct-head">
+        <div>
+          <div className="ct-label">Your team</div>
+          <h2 className="ct-name">{team.name}</h2>
+          <div className="ct-season">
+            {[sport, `${members.length} of ${LIMIT} athletes`].filter(Boolean).join(' · ')}
+            {end && active ? <> · season runs until <b>{fmtDate(end)}</b></> : null}
+          </div>
+        </div>
+        <div className="ct-head-btns">
+          {pageLink && <a className="btn ghost small" href={pageLink} target="_blank" rel="noopener noreferrer">Team page ↗</a>}
+          {pageLink && <a className="btn ghost small" href={`${pageLink}/qr`} target="_blank" rel="noopener noreferrer">Print QR sheet</a>}
+          <button type="button" className="btn gold small" onClick={() => document.getElementById('ct-invite')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+            Invite athletes
+          </button>
+        </div>
+      </div>
+
+      {(!active || (daysLeft !== null && daysLeft <= 30)) && (
+        <div className="ct-renew">
+          <span>
+            {active
+              ? <>Your season ends <b>{fmtDate(end)}</b>. Renew now and the new season starts the day this one ends, for every athlete on your team.</>
+              : <>Your Team plan has ended{end ? <> ({fmtDate(end)})</> : null}, so your athletes are on the Free plan and new athletes can’t join. Renew and everyone gets the full plan again.</>}
+          </span>
+          <button type="button" className="btn gold small" onClick={onRenew}>Renew for another season · $360</button>
+        </div>
+      )}
+
+      <div className="ct-tiles">
+        <div><b>{totals.published}</b><span>profiles published</span></div>
+        <div><b>{totals.sharing}</b><span>sharing progress with you</span></div>
+        <div><b>{totals.emailed}</b><span>college coaches emailed</span></div>
+        <div><b>{totals.replies}</b><span>replies from coaches</span></div>
+        <div><b>{totals.camps}</b><span>camps on calendars</span></div>
+      </div>
+
+      {error && <p className="error" style={{ margin: '0 0 12px' }}>{error}</p>}
+
+      <div className="ct-grid">
+        <div className="ct-card">
+          <h3 className="ct-h">Team progress</h3>
+          <div className="ct-sub">Totals from athletes who share them with you. You never see who they emailed or what they wrote.</div>
+          {members.length === 0 ? (
+            <div className="empty"><b>No athletes yet</b>Send your invite link to get started.</div>
+          ) : (
+            <div className="ct-table">
+              <div className="ct-tr ct-th">
+                <span>Athlete</span><span>Profile</span><span className="n">Schools</span><span className="n">Emailed</span><span className="n">Replies</span><span className="n">Camps</span><span>This week</span><span />
+              </div>
+              {members.map((m) => (
+                <div className={`ct-tr${m.shared ? '' : ' ct-dim'}`} key={m.id}>
+                  <span className="ct-who">
+                    <b>{m.name || '(no name yet)'}</b>
+                    <small>{[m.gradYear, m.position].filter(Boolean).join(' · ')}</small>
+                  </span>
+                  <span>{m.profile ? <a className="ct-link" href={m.profile} target="_blank" rel="noopener noreferrer">View ↗</a> : <span className="muted">Not yet</span>}</span>
+                  {m.shared ? (
+                    <>
+                      <span className="n" data-k="Schools">{m.numbers.schools}</span>
+                      <span className="n" data-k="Emailed">{m.numbers.emailed}</span>
+                      <span className="n" data-k="Replies">{m.numbers.replies}</span>
+                      <span className="n" data-k="Camps">{m.numbers.camps}</span>
+                      <span><span className={`ct-chip ${m.note.tone}`}>{m.note.text}</span></span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="ct-notshared">Not shared</span>
+                      <span><span className="ct-chip off">Private</span></span>
+                    </>
+                  )}
+                  <span className="ct-rm">
+                    <button
+                      type="button"
+                      className="link-btn"
+                      disabled={!!busy}
+                      onClick={async () => {
+                        if (!confirm(`Remove ${m.name || 'this athlete'} from ${team.name}? Their team access ends today and their spot opens up. Their own account and everything in it stay theirs.`)) return;
+                        if (await act('remove', { userId: m.id })) load();
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="ct-legend">
+            “No emails yet” and “Quiet” notes are a nudge for you, not something the athlete sees. Athletes turn sharing on or
+            off from their Team page at any time.
+          </div>
+        </div>
+
+        <div className="ct-side">
+          <div className="ct-card">
+            <h3 className="ct-h3">Post a team update</h3>
+            <textarea
+              className="ct-post"
+              value={draft}
+              maxLength={600}
+              placeholder="Showcase Saturday at 9. Make sure your profile has this season’s film before then."
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <div className="ct-post-row">
+              <span className="muted small">Shows on every athlete’s Today list</span>
+              <button
+                type="button"
+                className="btn gold small"
+                disabled={!draft.trim() || busy === 'post_update'}
+                onClick={async () => {
+                  const j = await act('post_update', { body: draft });
+                  if (j?.update) { setDraft(''); setData((d) => ({ ...d, updates: [j.update, ...d.updates] })); }
+                }}
+              >
+                {busy === 'post_update' ? 'Posting…' : 'Post'}
+              </button>
+            </div>
+            {updates.map((u) => (
+              <div className="ct-update" key={u.id}>
+                {u.body}
+                <small>
+                  Posted {fmtDate(u.created_at, { month: 'short', day: 'numeric' })} · seen by {u.seen} of {members.length} ·{' '}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={async () => {
+                      if (!confirm('Delete this update? Athletes will stop seeing it.')) return;
+                      if (await act('delete_update', { id: u.id })) setData((d) => ({ ...d, updates: d.updates.filter((x) => x.id !== u.id) }));
+                    }}
+                  >
+                    Delete
+                  </button>
+                </small>
+              </div>
+            ))}
+          </div>
+
+          <div className="ct-card" id="ct-invite">
+            <h3 className="ct-h3">Invite athletes</h3>
+            <div className="muted small">Text this link to your team. It opens sign-up and joins them to your team in one step.</div>
+            <div className="ct-linkrow">
+              <span className="ct-code">{inviteLink.replace('https://', '')}</span>
+              <button type="button" className="btn ghost small" onClick={() => copy(inviteLink, 'link')}>{copied === 'link' ? 'Copied' : 'Copy'}</button>
+            </div>
+            <div className="muted small">
+              Code <b style={{ color: 'var(--ink)' }}>{team.code}</b> ·{' '}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={async () => {
+                  if (!confirm('Make a new invite code? The old code and link stop working. Athletes already on the team stay on it.')) return;
+                  const j = await act('new_code');
+                  if (j?.code) setData((d) => ({ ...d, team: { ...d.team, code: j.code } }));
+                }}
+              >
+                New code
+              </button>{' '}·{' '}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={async () => {
+                  const name = prompt('Team name', team.name);
+                  if (!name || name.trim() === team.name) return;
+                  const j = await act('rename', { name });
+                  if (j?.name) setData((d) => ({ ...d, team: { ...d.team, name: j.name } }));
+                }}
+              >
+                Rename team
+              </button>
+            </div>
+            <div className="muted small" style={{ marginTop: 6 }}>{LIMIT - members.length > 0 ? `${LIMIT - members.length} spots open.` : 'All 12 spots are taken. Remove an athlete to open one.'}</div>
+          </div>
+
+          <div className="ct-card">
+            <h3 className="ct-h3">Weekly email</h3>
+            <div className="muted small" style={{ lineHeight: 1.5 }}>
+              A short Sunday team update: who emailed coaches, new replies and who might need a nudge.{' '}
+              {team.weeklyEmail ? <b style={{ color: '#2f7a4b' }}>On</b> : <b>Off</b>} ·{' '}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={async () => {
+                  const j = await act('weekly', { on: !team.weeklyEmail });
+                  if (j) setData((d) => ({ ...d, team: { ...d.team, weeklyEmail: j.weeklyEmail } }));
+                }}
+              >
+                {team.weeklyEmail ? 'Turn off' : 'Turn on'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

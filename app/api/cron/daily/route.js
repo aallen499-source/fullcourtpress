@@ -18,6 +18,7 @@ import { GET as dailyDigest } from '@/app/api/cron/daily-digest/route';
 import { GET as campReminders } from '@/app/api/cron/camp-reminders/route';
 import { GET as newsletter } from '@/app/api/cron/newsletter/route';
 import { GET as parentWeekly } from '@/app/api/cron/parent-weekly/route';
+import { GET as coachWeekly } from '@/app/api/cron/coach-weekly/route';
 import { GET as nextSteps } from '@/app/api/cron/next-steps/route';
 import { GET as setupNudges } from '@/app/api/cron/setup-nudges/route';
 import { GET as firstEmail } from '@/app/api/cron/first-email/route';
@@ -60,6 +61,8 @@ export async function GET(request) {
     ['newsletter', newsletter],
     // Sundays only; the route no-ops the rest of the week.
     ['parentWeekly', parentWeekly],
+    // Sundays only: the club coach's team email (lib/coach-weekly.js).
+    ['coachWeekly', coachWeekly],
     ['nextSteps', nextSteps],
     ['setupNudges', setupNudges],
     // Published but hasn't written to anybody — the wall after publishing.

@@ -39,6 +39,7 @@ import { touchForSignup } from '@/lib/first-touch';
 import XReplies from './XReplies';
 import ReferencesEditor from './ReferencesEditor';
 import FinderRow from './FinderRow';
+import CoachTeam from './CoachTeam';
 import { X_EMAILS } from '@/lib/x-replies';
 
 const TABS = [
@@ -628,6 +629,12 @@ export default function AppHome() {
   const [team, setTeam] = useState(null); // owned team: { id, name, invite_code }
   const [teamMembers, setTeamMembers] = useState([]);
   const [joinedTeam, setJoinedTeam] = useState(null); // { id, name } if a member elsewhere
+  // An athlete on a team (Dec 19 2026, supabase/94): the coach's latest
+  // update for Today, and the two sharing switches (both off until turned on).
+  const [teamUpdate, setTeamUpdate] = useState(null);
+  const [teamShare, setTeamShare] = useState(false);
+  const [teamShowcase, setTeamShowcase] = useState(false);
+  const [pendingTeamCode, setPendingTeamCode] = useState('');
   const [teamNameInput, setTeamNameInput] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [teamError, setTeamError] = useState('');
@@ -859,6 +866,25 @@ export default function AppHome() {
       } else if (p?.team_id) {
         const { data: joined } = await supabase.from('teams').select('id, name').eq('id', p.team_id).maybeSingle();
         setJoinedTeam(joined || null);
+        setTeamShare(!!p.team_share_progress);
+        setTeamShowcase(!!p.team_showcase);
+        if (joined) {
+          const since = new Date(Date.now() - 21 * 86400000).toISOString();
+          const { data: ups } = await supabase.from('team_updates').select('id, body, created_at').eq('team_id', joined.id).gte('created_at', since).order('created_at', { ascending: false }).limit(1);
+          const latest = ups?.[0] || null;
+          setTeamUpdate(latest);
+          // "Seen by" for the coach. Insert only; a second view changes nothing.
+          if (latest) supabase.from('team_update_seen').upsert({ update_id: latest.id, user_id: authedUser.id }, { onConflict: 'update_id,user_id', ignoreDuplicates: true }).then(() => {}, () => {});
+        }
+      } else if (p?.role !== 'coach') {
+        // recruitgrid.app/t/<code> (the coach's invite link) left the code in
+        // this browser; join that team now that the athlete is signed in.
+        let pending = '';
+        try { pending = localStorage.getItem('rg-team-code') || ''; } catch { /* no storage */ }
+        if (pending) {
+          try { localStorage.removeItem('rg-team-code'); } catch { /* nothing to clear */ }
+          setPendingTeamCode(pending);
+        }
       }
 
       setLoading(false);
@@ -2964,10 +2990,15 @@ export default function AppHome() {
 
   async function joinTeamByCode(e) {
     e.preventDefault();
+    if (!joinCodeInput.trim()) return;
+    await joinTeamWithCode(joinCodeInput);
+  }
+
+  async function joinTeamWithCode(code) {
     setTeamError('');
     setTeamStatus('');
-    if (!joinCodeInput.trim()) return;
-    const { data, error } = await supabase.rpc('join_team', { invite_code_input: joinCodeInput.trim().toUpperCase() });
+    setActiveTab('team');
+    const { data, error } = await supabase.rpc('join_team', { invite_code_input: String(code).trim().toUpperCase() });
     if (error) {
       setTeamError(error.message);
       return;
@@ -2992,13 +3023,36 @@ export default function AppHome() {
   }
 
   async function leaveTeam() {
-    if (!confirm('Leave this team?')) return;
-    const { error } = await supabase.from('profiles').update({ team_id: null }).eq('id', user.id);
-    if (error) {
-      alert("Couldn't leave: " + error.message);
+    if (!confirm('Leave this team? Your team access ends today. Everything in your account stays yours.')) return;
+    const res = await fetch('/api/team/leave', { method: 'POST' }).catch(() => null);
+    if (!res?.ok) {
+      alert("Couldn't leave the team. Try again.");
       return;
     }
     setJoinedTeam(null);
+    setTeamUpdate(null);
+    setTeamShare(false);
+    setTeamShowcase(false);
+    if (subscription?.plan === 'Team Member') setSubscription({ ...subscription, status: 'canceled', current_period_end: new Date().toISOString() });
+  }
+
+  // The invite link's code, once the account has loaded (see load()).
+  useEffect(() => {
+    if (!pendingTeamCode) return;
+    const code = pendingTeamCode;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPendingTeamCode('');
+    joinTeamWithCode(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingTeamCode]);
+
+  // The two switches an athlete on a team controls (supabase/94).
+  async function setTeamSwitch(column, on) {
+    const prev = column === 'team_share_progress' ? teamShare : teamShowcase;
+    const set = column === 'team_share_progress' ? setTeamShare : setTeamShowcase;
+    set(on);
+    const { error } = await supabase.from('profiles').update({ [column]: on }).eq('id', user.id);
+    if (error) { set(prev); alert("Couldn't save that. Try again."); }
   }
 
   function copyInviteCode() {
@@ -3879,6 +3933,13 @@ export default function AppHome() {
       {/* ---------- ROSTER ---------- */}
       {currentTab === 'roster' && (
         <>
+          {role !== 'coach' && teamUpdate && joinedTeam && (
+            <div className="coach-update">
+              <div className="lab">From your coach</div>
+              <p>{teamUpdate.body}</p>
+              <small>{joinedTeam.name} · {new Date(teamUpdate.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</small>
+            </div>
+          )}
           {role !== 'coach' && (
             <div className="today">
               <div className="today-head">
@@ -6147,72 +6208,41 @@ export default function AppHome() {
           </div>
 
           {team ? (
-            <>
-              <div className="hint" style={{ marginBottom: 12 }}>
-                <b>{team.name}:</b> share this invite code with your athletes so they can join.
-              </div>
-              {/* The season's end, and a way to renew (Dec 19 2026). Renewing
-                  early keeps the days left; every athlete on the team moves
-                  to the new end on their own (Stripe webhook). */}
-              {(() => {
-                const end = subscription?.current_period_end ? new Date(subscription.current_period_end) : null;
-                const days = end ? Math.ceil((end - loadedAt) / 86400000) : null;
-                const when = end ? end.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
-                if (hasTeamPass && (days === null || days > 30)) {
-                  return end ? <div className="hint" style={{ marginBottom: 12 }}>Your season runs until {when}.</div> : null;
-                }
-                return (
-                  <div className="migrate-prompt" style={{ marginBottom: 16 }}>
-                    <div className="hint" style={{ marginBottom: 8 }}>
-                      {hasTeamPass
-                        ? <>Your season ends <b>{when}</b>. Renew now and the new season starts the day this one ends, for every athlete on your team.</>
-                        : <>Your Team plan has ended{when ? <> ({when})</> : null}, so your athletes are on the Free plan and new athletes can’t join. Renew and everyone on your team gets the full plan again.</>}
-                    </div>
-                    <button type="button" className="btn gold small" onClick={() => startCheckout('team')}>
-                      Renew for another season · $360
-                    </button>
-                  </div>
-                );
-              })()}
-              <div className="field" style={{ marginBottom: 20 }}>
-                <label>Invite code</label>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input readOnly value={team.invite_code} style={{ flex: 1 }} />
-                  <button className="btn ghost small" onClick={copyInviteCode}>
-                    Copy
-                  </button>
-                </div>
-              </div>
-              <h3 style={{ fontSize: 16, marginBottom: 10 }}>Roster ({teamMembers.length})</h3>
-              {teamMembers.length === 0 ? (
-                <div className="empty">
-                  <b>No athletes yet</b>
-                  Share your invite code to get started.
-                </div>
-              ) : (
-                teamMembers.map((m) => (
-                  <div
-                    key={m.id}
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--line)' }}
-                  >
-                    <span style={{ fontWeight: 700 }}>{m.name || '(no name set)'}</span>
-                    {m.public_published && m.public_slug ? (
-                      <a className="film-link" href={`/${m.public_slug}`} target="_blank" rel="noopener noreferrer">
-                        View profile ↗
-                      </a>
-                    ) : (
-                      <span className="muted small">Not published yet</span>
-                    )}
-                  </div>
-                ))
-              )}
-            </>
+            <CoachTeam sport={profile?.sport || ''} loadedAt={loadedAt} onRenew={() => startCheckout('team')} />
           ) : joinedTeam ? (
             <>
               <div className="hint" style={{ marginBottom: 12 }}>
-                You&apos;re on <b>{joinedTeam.name}</b>&apos;s roster. Your coach can see your name and, once you
-                publish one, a link to your public profile. Nothing else.
+                You&apos;re on <b>{joinedTeam.name}</b>&apos;s roster. Your coach sees your name and, once you publish
+                one, a link to your profile. Anything more is up to you:
               </div>
+              <div className="migrate-prompt" style={{ marginBottom: 14 }}>
+                <label className="team-switch">
+                  <span>
+                    <b>Share my progress with my coach</b>
+                    <span className="hint" style={{ display: 'block' }}>
+                      Your coach sees how many schools are on your list, how many coaches you’ve emailed, replies and
+                      camps you track. Never which schools or coaches, what you wrote, replies, notes or film.
+                    </span>
+                  </span>
+                  <input type="checkbox" checked={teamShare} onChange={(e) => setTeamSwitch('team_share_progress', e.target.checked)} />
+                </label>
+                <label className="team-switch">
+                  <span>
+                    <b>Show me on the team page</b>
+                    <span className="hint" style={{ display: 'block' }}>
+                      The page your coach shares at tournaments, with your photo, number, position, grad year, height
+                      and a link to your profile. Only shows once your profile is published.
+                    </span>
+                  </span>
+                  <input type="checkbox" checked={teamShowcase} onChange={(e) => setTeamSwitch('team_showcase', e.target.checked)} />
+                </label>
+              </div>
+              {teamUpdate && (
+                <div className="coach-update">
+                  <div className="lab">Latest from your coach</div>
+                  <p>{teamUpdate.body}</p>
+                </div>
+              )}
               <button className="btn ghost" onClick={leaveTeam}>
                 Leave team
               </button>

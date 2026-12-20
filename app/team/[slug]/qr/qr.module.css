@@ -1,0 +1,15 @@
+.page { background: #ece8df; min-height: 100vh; padding: 24px 16px 40px; }
+.bar { max-width: 700px; margin: 0 auto 14px; text-align: right; }
+.sheet { max-width: 700px; margin: 0 auto; background: #fff; border-radius: 6px; padding: 56px 40px 44px; text-align: center; color: #17181a; box-shadow: 0 2px 14px rgba(0,0,0,.08); }
+.label { font-size: 14px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #9a6f10; }
+.name { font-family: var(--serif, Georgia, serif); font-weight: 500; font-size: 46px; margin: 8px 0 10px; color: #17181a !important; }
+.lead { font-size: 18px; color: #4d483f; margin: 0 0 26px; }
+.qr { display: flex; justify-content: center; }
+.qr svg { width: 360px; max-width: 80vw; height: auto; }
+.url { font: 600 17px ui-monospace, Menlo, monospace; margin-top: 14px; }
+.brand { margin-top: 30px; font-weight: 900; letter-spacing: 2px; font-size: 15px; color: #9a6f10; }
+@media print {
+  .page { background: #fff; padding: 0; }
+  .bar { display: none; }
+  .sheet { box-shadow: none; padding-top: 40px; }
+}

@@ -3979,3 +3979,76 @@ body:has([class*="__coachView"]) {
 .cf-pass-box { grid-column: 1 / -1; margin-top: 0; font-size: 0.84375rem; line-height: 1.5; }
 .cf-freenote { font-size: 0.8125rem; color: var(--sub); margin: 0.375rem 0 0.75rem; }
 .cf-freenote b { color: var(--ink); }
+
+/* Club coach's Team tab (Dec 19 2026, app/app/CoachTeam.jsx). */
+.ct-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.ct-label { font-size: 11.5px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--cf-gold-text, #9a6f10); }
+.ct-name { font-family: var(--serif, Georgia, serif); font-weight: 500; font-size: 32px; margin: 2px 0; }
+.ct-season { font-size: 13.5px; color: var(--sub); }
+.ct-season b { color: var(--ink); }
+.ct-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ct-head-btns a.btn { text-decoration: none; }
+.ct-renew { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; background: #fbf4e2; border: 1px solid #ecd9a8; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; margin-bottom: 16px; }
+.ct-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+.ct-tiles div { background: #fffdf9; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.ct-tiles b { display: block; font-family: var(--serif, Georgia, serif); font-weight: 500; font-size: 30px; line-height: 1; }
+.ct-tiles span { display: block; font-size: 12.5px; color: var(--sub); margin-top: 5px; }
+.ct-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.ct-side { display: grid; gap: 14px; }
+.ct-card { background: #fffdf9; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+.ct-h { font-family: var(--serif, Georgia, serif); font-weight: 500; font-size: 22px; margin: 0 0 3px; }
+.ct-h3 { font-size: 15px; margin: 0 0 6px; }
+.ct-sub { font-size: 13px; color: var(--sub); margin-bottom: 10px; }
+.ct-table { font-size: 13.5px; }
+.ct-tr { display: grid; grid-template-columns: minmax(0, 1.6fr) 0.7fr repeat(4, 0.6fr) 1.3fr auto; gap: 6px; align-items: center; padding: 9px 4px; border-bottom: 1px solid #f0ebe0; }
+.ct-tr:last-child { border-bottom: 0; }
+.ct-th { font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--sub); font-weight: 700; border-bottom: 1px solid var(--line); padding-top: 0; }
+.ct-tr .n { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ct-who b { display: block; }
+.ct-who small { color: var(--sub); font-size: 12px; }
+.ct-link { color: var(--cf-gold-text, #9a6f10); font-weight: 700; text-decoration: none; }
+.ct-dim { color: #a39d91; }
+.ct-dim .ct-who b { color: var(--ink); }
+.ct-notshared { grid-column: span 4; text-align: center; color: #a39d91; font-weight: 600; }
+.ct-chip { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.ct-chip.go { background: #e7f3ea; color: #2f7a4b; }
+.ct-chip.nudge { background: #fdf0d6; color: #8a5a00; }
+.ct-chip.quiet, .ct-chip.off { background: #efede8; color: #8a857a; }
+.ct-rm .link-btn { font-size: 12px; color: var(--sub); }
+.ct-legend { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.5; }
+.ct-post { width: 100%; min-height: 70px; border: 1px solid var(--line-strong, #d8d0c0); border-radius: 9px; padding: 9px; font: 13.5px var(--font-body), sans-serif; resize: vertical; background: #fff; box-sizing: border-box; }
+.ct-post-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.ct-update { border-top: 1px solid var(--line); padding: 10px 0 2px; font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+.ct-update small { display: block; color: var(--sub); font-size: 11.5px; margin-top: 3px; white-space: normal; }
+.ct-update .link-btn, .ct-card .muted .link-btn { font-size: inherit; }
+.ct-linkrow { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.ct-code { flex: 1; min-width: 0; border: 1px solid var(--line-strong, #d8d0c0); border-radius: 8px; padding: 7px 9px; font: 12.5px ui-monospace, Menlo, monospace; background: #fff; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 900px) {
+  .ct-grid { grid-template-columns: 1fr; }
+  .ct-tiles { grid-template-columns: repeat(2, 1fr); }
+  .ct-th { display: none; }
+  .ct-tr { grid-template-columns: repeat(4, 1fr); row-gap: 6px; }
+  .ct-tr .ct-who { grid-column: 1 / 4; }
+  .ct-tr > span:nth-child(2) { grid-column: 4; text-align: right; }
+  .ct-tr .n::before { content: attr(data-k); display: block; font-size: 10px; letter-spacing: .6px; text-transform: uppercase; color: var(--sub); font-weight: 700; }
+  .ct-tr > span:nth-child(7) { grid-column: 1 / 4; }
+  .ct-notshared { grid-column: 1 / -1; text-align: left; }
+  .ct-tr .ct-rm { grid-column: 4; text-align: right; }
+}
+
+/* An athlete's team: the coach's latest update on Today, and the two
+   sharing switches on the Team page (Dec 19 2026). */
+.coach-update { background: #fffdf9; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.coach-update .lab { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--cf-gold-text, #9a6f10); margin-bottom: 4px; }
+.coach-update p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+.coach-update small { display: block; color: var(--sub); font-size: 12px; margin-top: 5px; }
+.team-switch { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.team-switch b { display: block; font-size: 14px; }
+.team-switch .hint { margin: 3px 0 0; }
+.team-switch input { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: #2f7a4b; }
+
+/* The team QR sheet prints as one clean page (app/team/[slug]/qr). */
+@media print {
+  body:has(.qr-print-page) .site-nav,
+  body:has(.qr-print-page) footer { display: none !important; }
+}
