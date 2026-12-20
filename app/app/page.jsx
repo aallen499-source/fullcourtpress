@@ -2943,7 +2943,7 @@ export default function AppHome() {
       .select()
       .single();
     if (error) {
-      setTeamError("Couldn't create team: " + error.message);
+      setTeamError(error.code === '42501' ? 'Creating a team needs an active Team / Club plan.' : "Couldn't create the team: " + error.message);
       return;
     }
     setTeam(created);
@@ -2958,7 +2958,7 @@ export default function AppHome() {
     if (!joinCodeInput.trim()) return;
     const { data, error } = await supabase.rpc('join_team', { invite_code_input: joinCodeInput.trim().toUpperCase() });
     if (error) {
-      setTeamError("Couldn't join: " + error.message);
+      setTeamError(error.message);
       return;
     }
     const row = data?.[0];
@@ -2971,7 +2971,8 @@ export default function AppHome() {
       const body = await res.json();
       if (res.ok && body.current_period_end) {
         setSubscription({ status: 'active', plan: 'Team Member', current_period_end: body.current_period_end });
-        setTeamStatus(`Joined ${row?.team_name || 'the team'}. Full access unlocked for 4 months.`);
+        const until = new Date(body.current_period_end).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        setTeamStatus(`Joined ${row?.team_name || 'the team'}. Full access is on until ${until}.`);
       }
     } catch {
       // Team join itself already succeeded; the access grant can be
@@ -3241,6 +3242,7 @@ export default function AppHome() {
   // two-week gift) stops counting on its end date, the way the database
   // already treats it. Plans that renew through Stripe are unchanged.
   const isPaid = hasPaidAccess(subscription);
+  const hasTeamPass = isPaid && /^team.*club/i.test(String(subscription?.plan || ''));
   // A gift is the full plan with no payment behind it: no Stripe billing to
   // manage, and the plan cards still offer every plan to keep it.
   const isGift = isPaid && isGiftPlan(subscription?.plan);
@@ -6183,18 +6185,34 @@ export default function AppHome() {
             </>
           ) : (
             <>
-              <div className="migrate-prompt" style={{ marginBottom: 16 }}>
-                <h2 style={{ fontSize: 16 }}>Create a team</h2>
-                <div className="hint" style={{ marginBottom: 10 }}>
-                  For coaches/directors on the Team plan: get an invite code to share with your athletes.
+              {/* Creating a team needs an active Team/Club Pass (supabase/93).
+                  A club coach without one sees the plan and a way to buy it
+                  rather than a form that can only fail. */}
+              {hasTeamPass ? (
+                <div className="migrate-prompt" style={{ marginBottom: 16 }}>
+                  <h2 style={{ fontSize: 16 }}>Create your team</h2>
+                  <div className="hint" style={{ marginBottom: 10 }}>
+                    Name your team and you’ll get an invite code to share with up to 12 athletes.
+                  </div>
+                  <form onSubmit={createTeam} style={{ display: 'flex', gap: 8 }}>
+                    <input value={teamNameInput} onChange={(e) => setTeamNameInput(e.target.value)} placeholder="Team name" style={{ flex: 1 }} />
+                    <button type="submit" className="btn gold">
+                      Create
+                    </button>
+                  </form>
                 </div>
-                <form onSubmit={createTeam} style={{ display: 'flex', gap: 8 }}>
-                  <input value={teamNameInput} onChange={(e) => setTeamNameInput(e.target.value)} placeholder="Team name" style={{ flex: 1 }} />
-                  <button type="submit" className="btn gold">
-                    Create
+              ) : role === 'coach' ? (
+                <div className="migrate-prompt" style={{ marginBottom: 16 }}>
+                  <h2 style={{ fontSize: 16 }}>Team / Club plan · $360 per season</h2>
+                  <div className="hint" style={{ marginBottom: 10 }}>
+                    Up to 12 athletes for 4 months, about $30 each, on one payment. Every athlete gets the full
+                    plan. After you pay, come back to this page to name your team and get your invite code.
+                  </div>
+                  <button type="button" className="btn gold" onClick={() => startCheckout('team')}>
+                    Get the Team plan
                   </button>
-                </form>
-              </div>
+                </div>
+              ) : null}
               <div className="migrate-prompt">
                 <h2 style={{ fontSize: 16 }}>Join a team</h2>
                 <div className="hint" style={{ marginBottom: 10 }}>Have an invite code from your coach? Enter it here.</div>

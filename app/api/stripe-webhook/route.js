@@ -6,6 +6,7 @@ import { parentPaidEmail } from '@/lib/emails/parent-upgrade';
 import { isAccountId } from '@/lib/parent-upgrade';
 import { isGiftSession, recordGift, deliverGift, sendGiftEmail } from '@/lib/season-gift';
 import { giftEmails } from '@/lib/emails/season-gift';
+import { extendTeamMembers } from '@/lib/team-access';
 
 // Stripe requires the raw request body for signature verification, so this
 // route must not run through any body-parsing middleware.
@@ -306,6 +307,13 @@ export async function POST(request) {
         const lowerPlan = planName.toLowerCase();
         if (userId && (lowerPlan.includes('team') || lowerPlan.includes('club'))) {
           await supabaseAdmin.from('profiles').update({ role: 'coach' }).eq('id', userId);
+          // A renewal moves every athlete already on the team to the new
+          // season's end (lib/team-access.js). Nothing to do on a first buy.
+          try {
+            await extendTeamMembers(supabaseAdmin, userId);
+          } catch (e) {
+            console.error('Stripe webhook: team members not extended:', e?.message);
+          }
         }
 
         // Starts the week before the "getting the most from your plan" email
