@@ -9,7 +9,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // athletes never see them.
 
 const SITE = 'https://recruitgrid.app';
-const LIMIT = 12;
 
 function fmtDate(d, opts = { month: 'long', day: 'numeric', year: 'numeric' }) {
   return d ? new Date(d).toLocaleDateString('en-US', opts) : '';
@@ -75,6 +74,11 @@ export default function CoachTeam({ sport, loadedAt, onRenew, demo = null, links
   const end = season.end ? new Date(season.end) : null;
   const daysLeft = end ? Math.ceil((end - loadedAt) / 86400000) : null;
   const active = season.status === 'active' && /team.*club/i.test(season.plan) && (daysLeft === null || daysLeft > 0);
+  // School / club plan (Dec 20 2026): a year, more than 12 athletes, renewed
+  // by email with Angela rather than the $360 checkout.
+  const LIMIT = season.limit || 12;
+  const school = !!season.school;
+  const term = school ? 'school year' : 'season';
 
   return (
     <div className="ct">
@@ -84,7 +88,7 @@ export default function CoachTeam({ sport, loadedAt, onRenew, demo = null, links
           <h2 className="ct-name">{team.name}</h2>
           <div className="ct-season">
             {[sport, `${members.length} of ${LIMIT} athletes`].filter(Boolean).join(' · ')}
-            {end && active ? <> · season runs until <b>{fmtDate(end)}</b></> : null}
+            {end && active ? <> · {term} runs until <b>{fmtDate(end)}</b></> : null}
           </div>
         </div>
         <div className="ct-head-btns">
@@ -99,11 +103,17 @@ export default function CoachTeam({ sport, loadedAt, onRenew, demo = null, links
       {(!active || (daysLeft !== null && daysLeft <= 30)) && (
         <div className="ct-renew">
           <span>
-            {active
-              ? <>Your season ends <b>{fmtDate(end)}</b>. Renew now and the new season starts the day this one ends, for every athlete on your team.</>
-              : <>Your Team plan has ended{end ? <> ({fmtDate(end)})</> : null}, so your athletes are on the Free plan and new athletes can’t join. Renew and everyone gets the full plan again.</>}
+            {school
+              ? (active
+                ? <>Your school year ends <b>{fmtDate(end)}</b>. To renew for next year, email us and we’ll carry every athlete on your team forward.</>
+                : <>Your school plan has ended{end ? <> ({fmtDate(end)})</> : null}, so your athletes are on the Free plan and new athletes can’t join. Email us to renew and everyone gets the full plan again.</>)
+              : (active
+                ? <>Your season ends <b>{fmtDate(end)}</b>. Renew now and the new season starts the day this one ends, for every athlete on your team.</>
+                : <>Your Team plan has ended{end ? <> ({fmtDate(end)})</> : null}, so your athletes are on the Free plan and new athletes can’t join. Renew and everyone gets the full plan again.</>)}
           </span>
-          <button type="button" className="btn gold small" onClick={onRenew}>Renew for another season · $360</button>
+          {school
+            ? <a className="btn gold small" href="mailto:info@recruitgrid.app?subject=Renew%20our%20school%20plan">Email us to renew</a>
+            : <button type="button" className="btn gold small" onClick={onRenew}>Renew for another season · $360</button>}
         </div>
       )}
 
@@ -249,7 +259,11 @@ export default function CoachTeam({ sport, loadedAt, onRenew, demo = null, links
                 Rename team
               </button>
             </div>
-            <div className="muted small" style={{ marginTop: 6 }}>{LIMIT - members.length > 0 ? `${LIMIT - members.length} spots open.` : 'All 12 spots are taken. Remove an athlete to open one.'}</div>
+            <div className="muted small" style={{ marginTop: 6 }}>{LIMIT - members.length > 0
+              ? `${LIMIT - members.length} ${LIMIT - members.length === 1 ? 'spot' : 'spots'} open.`
+              : school
+                ? <>All {LIMIT} spots are taken. <a href="mailto:info@recruitgrid.app?subject=Add%20athletes%20to%20our%20school%20plan">Email us</a> to add more.</>
+                : `All ${LIMIT} spots are taken. Remove an athlete to open one.`}</div>
           </div>
 
           <div className="ct-card">

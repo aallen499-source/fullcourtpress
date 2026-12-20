@@ -40,6 +40,7 @@ import XReplies from './XReplies';
 import ReferencesEditor from './ReferencesEditor';
 import FinderRow from './FinderRow';
 import CoachTeam from './CoachTeam';
+import SchoolOverview from './SchoolOverview';
 import { X_EMAILS } from '@/lib/x-replies';
 
 const TABS = [
@@ -627,6 +628,11 @@ export default function AppHome() {
 
   // Team
   const [team, setTeam] = useState(null); // owned team: { id, name, invite_code }
+  // School / club plan (Dec 20 2026, supabase/95): how many athletes the
+  // coach's team holds (12 unless the school paid for more), and how many
+  // schools this account directs (SchoolOverview).
+  const [teamLimit, setTeamLimit] = useState(12);
+  const [directsSchools, setDirectsSchools] = useState(0);
   const [teamMembers, setTeamMembers] = useState([]);
   const [joinedTeam, setJoinedTeam] = useState(null); // { id, name } if a member elsewhere
   // An athlete on a team (Dec 19 2026, supabase/94): the coach's latest
@@ -854,6 +860,8 @@ export default function AppHome() {
       setPublished(!!p?.public_published);
 
       const { data: ownedTeam } = await supabase.from('teams').select('*').eq('owner_id', authedUser.id).maybeSingle();
+      const { data: schoolPlan } = await supabase.from('school_plans').select('max_athletes').eq('owner_id', authedUser.id).maybeSingle();
+      setTeamLimit(schoolPlan?.max_athletes || 12);
       if (ownedTeam) {
         setTeam(ownedTeam);
         const { data: members } = await supabase
@@ -5449,7 +5457,7 @@ export default function AppHome() {
               {team ? (
                 <>
                   <div className="hint" style={{ marginBottom: 10 }}>
-                    <b>{team.name}</b> · {teamMembers.length} of 12 athletes
+                    <b>{team.name}</b> · {teamMembers.length} of {teamLimit} athletes
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                     <input readOnly value={team.invite_code} style={{ maxWidth: 160 }} />
@@ -6207,6 +6215,8 @@ export default function AppHome() {
             <h2>Team</h2>
           </div>
 
+          {role === 'coach' && <SchoolOverview onLoaded={setDirectsSchools} />}
+
           {team ? (
             <CoachTeam sport={profile?.sport || ''} loadedAt={loadedAt} onRenew={() => startCheckout('team')} />
           ) : joinedTeam ? (
@@ -6256,7 +6266,7 @@ export default function AppHome() {
                 <div className="migrate-prompt" style={{ marginBottom: 16 }}>
                   <h2 style={{ fontSize: 16 }}>Create your team</h2>
                   <div className="hint" style={{ marginBottom: 10 }}>
-                    Name your team and you’ll get an invite code to share with up to 12 athletes.
+                    Name your team and you’ll get an invite code to share with up to {teamLimit} athletes.
                   </div>
                   <form onSubmit={createTeam} style={{ display: 'flex', gap: 8 }}>
                     <input value={teamNameInput} onChange={(e) => setTeamNameInput(e.target.value)} placeholder="Team name" style={{ flex: 1 }} />
@@ -6265,7 +6275,7 @@ export default function AppHome() {
                     </button>
                   </form>
                 </div>
-              ) : role === 'coach' ? (
+              ) : role === 'coach' && !directsSchools ? (
                 <div className="migrate-prompt" style={{ marginBottom: 16 }}>
                   <h2 style={{ fontSize: 16 }}>Team / Club plan · $360 per season</h2>
                   <div className="hint" style={{ marginBottom: 10 }}>

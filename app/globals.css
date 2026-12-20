@@ -4036,6 +4036,16 @@ body:has([class*="__coachView"]) {
   .ct-tr .ct-rm { grid-column: 4; text-align: right; }
 }
 
+/* The director's school view (app/app/SchoolOverview.jsx, Dec 20 2026). */
+.ct-tr.sch-tr { grid-template-columns: minmax(0, 2fr) repeat(6, 0.7fr); }
+.sch-wait { grid-column: span 6; }
+@media (max-width: 900px) {
+  .ct-tr.sch-tr { grid-template-columns: repeat(3, 1fr); }
+  .ct-tr.sch-tr .ct-who { grid-column: 1 / -1; }
+  .ct-tr.sch-tr > span:nth-child(2), .ct-tr.sch-tr > span:nth-child(7) { grid-column: auto; text-align: center; }
+  .ct-tr.sch-tr > span.sch-wait { grid-column: 1 / -1; text-align: left; }
+}
+
 /* An athlete's team: the coach's latest update on Today, and the two
    sharing switches on the Team page (Dec 19 2026). */
 .coach-update { background: #fffdf9; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }

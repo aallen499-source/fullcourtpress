@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { teamOverview } from '@/lib/team-progress';
 import { freeTeamSlug, leaveTeam } from '@/lib/team-access';
+import { isSchoolPlan, teamLimit } from '@/lib/school-plan';
 
 // /api/team: the club coach's Team tab (app/app/CoachTeam.jsx, Dec 19 2026).
 //
@@ -45,10 +46,11 @@ export async function GET() {
     if (data) team = data;
   }
 
-  const [overview, { data: sub }, { data: updates }] = await Promise.all([
+  const [overview, { data: sub }, { data: updates }, limit] = await Promise.all([
     teamOverview(admin, team.id),
     admin.from('subscriptions').select('plan, status, current_period_end').eq('user_id', user.id).maybeSingle(),
     admin.from('team_updates').select('id, body, created_at').eq('team_id', team.id).order('created_at', { ascending: false }).limit(10),
+    teamLimit(admin, user.id),
   ]);
 
   const ids = (updates || []).map((u) => u.id);
@@ -61,7 +63,7 @@ export async function GET() {
   return Response.json(
     {
       team: { id: team.id, name: team.name, code: team.invite_code, slug: team.slug, weeklyEmail: team.weekly_email !== false },
-      season: { plan: sub?.plan || '', status: sub?.status || '', end: sub?.current_period_end || null },
+      season: { plan: sub?.plan || '', status: sub?.status || '', end: sub?.current_period_end || null, limit, school: isSchoolPlan(sub?.plan) },
       ...overview,
       updates: (updates || []).map((u) => ({ ...u, seen: seen[u.id] || 0 })),
     },

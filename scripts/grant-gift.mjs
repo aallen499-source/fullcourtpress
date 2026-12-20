@@ -41,7 +41,7 @@ const args = process.argv.slice(2);
 const yes = args.includes('--yes');
 const notesAt = args.indexOf('--notes');
 const notesDir = notesAt >= 0 ? args[notesAt + 1] : null;
-const ids = args.filter((a, i) => !a.startsWith('--') && i !== notesAt + 1);
+const ids = args.filter((a, i) => !a.startsWith('--') && (notesAt < 0 || i !== notesAt + 1));
 
 /** "Account: 0b71a7 ..." + "Subject: ..." + blank line + body. */
 function parseDraft(text) {

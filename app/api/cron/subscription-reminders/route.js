@@ -55,6 +55,19 @@ function emailFor(plan, endDate) {
       `,
     };
   }
+  // School / club plan (Dec 20 2026): set up by hand and renewed by email,
+  // so there is no checkout to point to.
+  if (/team.*club.*school/.test(lowerPlan)) {
+    return {
+      subject: `Your RecruitGrid school year ends ${formatted}`,
+      html: `
+        <p>Hi! A quick heads up that your school's RecruitGrid plan ends on <b>${formatted}</b>. It doesn't auto-renew.</p>
+        <p>After that date your athletes move to the Free plan. Everything they've added stays, and your team and invite link stay too.</p>
+        <p>To renew for next year, or change how many athletes it covers, just reply to this email. When it's renewed, every athlete
+        on your team carries on automatically, with nothing for them to do.</p>
+      `,
+    };
+  }
   if (/team.*club/.test(lowerPlan)) {
     return {
       subject: `Your Team / Club season ends ${formatted}`,
