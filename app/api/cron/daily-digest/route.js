@@ -68,6 +68,21 @@ async function athletesWhoHave(admin, table, apply = (q) => q) {
   return new Set((data || []).map((r) => r.user_id)).size;
 }
 
+// Published profiles with at least one clip in the Film Locker, which is what
+// a coach sees on the profile. Replaced "Published film lockers" on
+// 2026-12-22: that read profiles.film_published, a first-version column that
+// nothing ever sets, so it could only say 0.
+async function publishedWithFilm(admin) {
+  const [profiles, film] = await Promise.all([
+    admin.from('profiles').select('id').eq('public_published', true),
+    admin.from('film').select('user_id'),
+  ]);
+  const error = profiles.error || film.error;
+  if (error) throw new Error(`film: ${error.message}`);
+  const has = new Set((film.data || []).map((r) => r.user_id));
+  return (profiles.data || []).filter((p) => has.has(p.id)).length;
+}
+
 // Payments Stripe took, against subscription rows we actually wrote.
 //
 // These two numbers have to match. For a month they didn't: the Stripe webhook
@@ -136,12 +151,12 @@ export async function GET(request) {
   const since = (hours) => new Date(Date.now() - hours * 3600 * 1000).toISOString();
 
   try {
-    const [total, week, day, published, filmPublished] = await Promise.all([
+    const [total, week, day, published, withFilm] = await Promise.all([
       countWhere(admin, 'profiles'),
       countWhere(admin, 'profiles', (q) => q.gte('created_at', since(24 * 7))),
       countWhere(admin, 'profiles', (q) => q.gte('created_at', since(24))),
       countWhere(admin, 'profiles', (q) => q.eq('public_published', true)),
-      countWhere(admin, 'profiles', (q) => q.eq('film_published', true)),
+      publishedWithFilm(admin),
     ]);
 
     // Where the last seven days of signups came from. The source rides in on
@@ -287,7 +302,7 @@ export async function GET(request) {
           ${stat('Came from (7 days)', escapeHtml(cameFrom || 'none yet'), 'the link or site that brought each one; "not recorded" is an account from before Nov 11')}
           ${stat('Total signups', total)}
           ${stat('Published profiles', published, 'filled in details and hit publish')}
-          ${stat('Published film lockers', filmPublished)}
+          ${stat('Profiles with film', `${withFilm} of ${published}`, 'published profiles with at least one clip')}
           ${stat('Paying', paid)}
           ${stat('Added a coach', withCoach, 'athletes with at least one school on their roster')}
           ${stat('Emailed a coach', whoEmailed, whoEmailed <= 1
