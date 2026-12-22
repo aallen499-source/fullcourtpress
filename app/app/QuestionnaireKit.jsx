@@ -29,11 +29,14 @@ const VALUE = { fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow:
  * @param {() => void} [props.onCopyAll]
  * @param {boolean} [props.copiedAll]
  * @param {string} [props.title]
+ * @param {boolean} [props.bare]  chips only, for a card with its own heading;
+ *   copied chips stay marked, so it is clear how far down the form they are
  */
-export default function QuestionnaireKit({ fields, onCopyAll, copiedAll = false, title = 'Questionnaire kit' }) {
+export default function QuestionnaireKit({ fields, onCopyAll, copiedAll = false, title = 'Questionnaire kit', bare = false }) {
   const [copied, setCopied] = useState('');
   const [nextKey, setNextKey] = useState('');
   const [fallback, setFallback] = useState('');
+  const [used, setUsed] = useState([]);
 
   useEffect(() => {
     if (!copied) return undefined;
@@ -45,6 +48,7 @@ export default function QuestionnaireKit({ fields, onCopyAll, copiedAll = false,
     try {
       await navigator.clipboard.writeText(field.value);
       setCopied(field.key);
+      setUsed((u) => (u.includes(field.key) ? u : [...u, field.key]));
       setNextKey(fields[index + 1]?.key || '');
       setFallback('');
     } catch {
@@ -55,8 +59,8 @@ export default function QuestionnaireKit({ fields, onCopyAll, copiedAll = false,
   }
 
   return (
-    <div style={{ border: '1px solid var(--line)', borderRadius: 8, background: 'var(--bg, transparent)', padding: '12px 14px', marginBottom: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+    <div style={bare ? { marginTop: 12 } : { border: '1px solid var(--line)', borderRadius: 8, background: 'var(--bg, transparent)', padding: '12px 14px', marginBottom: 14 }}>
+      {!bare && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
         <b style={{ fontSize: 13.5 }}>{title}</b>
         <span className="hint" style={{ margin: 0, fontSize: 12.5 }}>
           Tap a value to copy it, paste it in the form, come back for the next one.
@@ -66,7 +70,7 @@ export default function QuestionnaireKit({ fields, onCopyAll, copiedAll = false,
             {copiedAll ? 'Copied ✓' : 'Copy all'}
           </button>
         )}
-      </div>
+      </div>}
       {fields.length === 0 ? (
         <div className="hint" style={{ margin: 0 }}>
           Nothing to copy yet. Fill in My Info and each answer shows up here as a chip.
@@ -74,7 +78,7 @@ export default function QuestionnaireKit({ fields, onCopyAll, copiedAll = false,
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {fields.map((f, i) => {
-            const isCopied = copied === f.key;
+            const isCopied = copied === f.key || (bare && used.includes(f.key));
             const isNext = !isCopied && nextKey === f.key;
             return (
               <button

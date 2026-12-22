@@ -21,6 +21,8 @@ import { listMatches, schoolKey, genderOfText, athleteGenderFrom, sportOfText } 
 import { matchQuestionnaire } from '@/lib/questionnaire-match';
 import CoachSuggestion from './CoachSuggestion';
 import QuestionnaireKit from './QuestionnaireKit';
+import FirstQuestionnaire from './FirstQuestionnaire';
+import { firstQuestionnaire, landingListOf, readFirstQ, saveFirstQ } from '@/lib/first-questionnaire';
 import ImportRoster from './ImportRoster';
 import UpgradePrompt from './UpgradePrompt';
 import { normSchool } from '@/lib/roster-import';
@@ -435,6 +437,12 @@ export default function AppHome() {
   const [landingSchool, setLandingSchool] = useState(null);
   const [landingHidden, setLandingHidden] = useState(false);
   const [landingBusy, setLandingBusy] = useState(false);
+  // False until the landing school has been looked up, so the Today card
+  // doesn't open on one school and switch to another a moment later.
+  const [landingChecked, setLandingChecked] = useState(false);
+  // The first-questionnaire card on Today (lib/first-questionnaire.js):
+  // { closed, opened }, kept in this browser.
+  const [firstQ, setFirstQ] = useState({});
   // When this page was loaded. The Today list reads the clock through this so
   // rendering stays pure; a day-old tab refreshes on next open anyway.
   const [loadedAt] = useState(() => Date.now());
@@ -768,6 +776,7 @@ export default function AppHome() {
       let setupSeen = false;
       try { setupSeen = localStorage.getItem(`rg-setup-seen-${authedUser.id}`) === '1'; } catch { /* no storage */ }
       if (brandNew && p?.role !== 'coach' && !setupSeen) setSetupOpen(true);
+      setFirstQ(readFirstQ(authedUser.id));
       setCoaches(coachesRes.data || []);
       setFilm(filmRes.data || []);
       setEvents(eventsRes.data || []);
@@ -1499,8 +1508,13 @@ export default function AppHome() {
     if (target && writeToCoach(target.id, 't_intro')) return;
     setActiveTab('roster');
     const needsEmail = coaches.find((c) => (c.school || '').trim());
+    // The Today card is waiting at the top of the roster; point at that and
+    // not at a second, different next step.
+    const cardWaiting = !firstQ.closed && !stats.questionnaires;
     alert(
-      needsEmail
+      cardWaiting
+        ? `Your profile is live at recruitgrid.app/${slug}.\n\nNext: send your first questionnaire. It's at the top of your roster.`
+        : needsEmail
         ? `Your profile is live at recruitgrid.app/${slug}.\n\nNext: find the coach's email for ${needsEmail.school}. The link is on that school in your roster.`
         : `Your profile is live at recruitgrid.app/${slug}.\n\nNext: add the schools you want to hear from, and each one comes with a link to its coaching staff.`
     );
@@ -2514,7 +2528,8 @@ export default function AppHome() {
         // this browser said the form was sent, so it goes on the list as sent.
         setLandingSchool({ ...d.school, slug: at.slug, tracked: Boolean(tracked), sent: Boolean(tracked) && questionnaireSent(at.slug) });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (live) setLandingChecked(true); });
     return () => { live = false; };
   }, [user]);
 
@@ -2556,7 +2571,9 @@ export default function AppHome() {
     return { questionnaire_submitted_at: new Date().toISOString(), ...(link?.external ? { questionnaire_url: link.href } : {}) };
   }
 
-  async function addLandingSchool() {
+  // `extra` is the Today card's: the questionnaire columns when they have
+  // just said they sent it.
+  async function addLandingSchool(extra = {}) {
     if (!landingSchool || landingBusy) return;
     setLandingBusy(true);
     const { data, error } = await supabase
@@ -2571,6 +2588,7 @@ export default function AppHome() {
         sport: infoForm.sport || null,
         status: 'not_contacted',
         ...(landingSchool.sent ? sentQuestionnaire(landingSchool) : {}),
+        ...extra,
       })
       .select()
       .single();
@@ -2580,6 +2598,37 @@ export default function AppHome() {
       return;
     }
     setCoaches((cs) => [data, ...cs]);
+  }
+
+  function updateFirstQ(patch) {
+    const next = { ...firstQ, ...patch };
+    setFirstQ(next);
+    saveFirstQ(user.id, next);
+  }
+
+  // "Yes, mark it sent" on the Today card. The school they came for may not
+  // be on the list yet; saying they sent its form puts it there.
+  async function markFirstQuestionnaireSent(view, url) {
+    const patch = { questionnaire_submitted_at: new Date().toISOString(), ...(url ? { questionnaire_url: url } : {}) };
+    if (!view.coach) {
+      await addLandingSchool(patch);
+      return;
+    }
+    const previous = coaches;
+    setCoaches((cs) => cs.map((c) => (c.id === view.coach.id ? { ...c, ...patch } : c)));
+    const { error } = await supabase.from('coaches').update(patch).eq('id', view.coach.id);
+    if (error) {
+      setCoaches(previous);
+      alert("Couldn't update the questionnaire: " + error.message);
+    }
+  }
+
+  // The questionnaire finder, on the division they were browsing if we know it.
+  function pickQuestionnaire(list) {
+    setQSearch('');
+    if (list) setQLevel(list.level);
+    setActiveTab('questionnaires');
+    window.scrollTo({ top: 0 });
   }
 
   function closeSetup() {
@@ -3841,6 +3890,30 @@ export default function AppHome() {
     return !q || school.toLowerCase().includes(q) || st.toLowerCase().includes(q);
   });
 
+  // The first-questionnaire card. Its rows skip the de-dupe by link above:
+  // many schools run one form for every sport, and only one of those sports
+  // survives it.
+  const qAnswers = questionnaireFields();
+  const landingPending = Boolean(landingSchoolOf(user)) && !landingChecked;
+  const firstQView = role === 'coach' || landingPending ? null : firstQuestionnaire({
+    coaches,
+    rows: [
+      ...approvedQuestionnaires.map((s) => [s.school || '', s.state || '', s.level || '', s.gender || 'Both', s.sport || '', s.url]),
+      ...QUESTIONNAIRES,
+    ],
+    sport: infoForm.sport || '',
+    athleteGender,
+    answers: qAnswers.length,
+    landing: landingHidden ? null : landingSchool,
+    canAdd: !landingSchool || !atSpotLimit(landingSchool.name),
+    saved: firstQ,
+  });
+  // The profile link with that school's own code, so an open shows up as them.
+  const firstQFields = qAnswers.map((f) => (f.key === 'profile' && firstQView?.coach ? { ...f, value: `https://${profileLinkFor(firstQView.coach)}` } : f));
+  const firstQList = landingListOf(user, infoForm.sport);
+  // The card already offers the school the strip below would.
+  const firstQHasLanding = Boolean(firstQView && firstQView.cameFor && !firstQView.coach);
+
   const catalogMatches = sharedCamps.filter((c) => {
     const [sport, gender] = (c.sport || '').split('-');
     if (catalogSport !== 'all' && sport !== catalogSport) return false;
@@ -3956,8 +4029,22 @@ export default function AppHome() {
                   {new Date(loadedAt).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                 </span>
               </div>
+              {firstQView && (
+                <FirstQuestionnaire
+                  view={firstQView}
+                  fields={firstQFields}
+                  list={firstQList}
+                  busy={landingBusy}
+                  onOpen={(url) => updateFirstQ({ opened: { school: firstQView.school, url } })}
+                  onSent={(url) => markFirstQuestionnaireSent(firstQView, url)}
+                  onPick={() => pickQuestionnaire(firstQView.phase === 'pick' ? firstQList : null)}
+                  onWrite={() => { if (!writeToCoach(firstQView.coach.id, 't_intro')) openEditCoach(firstQView.coach); }}
+                  onAddEmail={() => openEditCoach(firstQView.coach)}
+                  onClose={() => updateFirstQ({ closed: true })}
+                />
+              )}
               {todayItems.length === 0 ? (
-                <div className="today-empty">You&apos;re caught up. Nothing due today. 👍</div>
+                !firstQView && <div className="today-empty">You&apos;re caught up. Nothing due today. 👍</div>
               ) : (
                 <ul className="today-list">
                   {todayItems.map((it) => (
@@ -4229,7 +4316,7 @@ export default function AppHome() {
             </div>
           )}
 
-          {(coaches.length === 0 || landingSchool?.tracked) && role !== 'coach' && landingSchool && !landingHidden && !onRoster(coaches, landingSchool.name) && (() => {
+          {(coaches.length === 0 || landingSchool?.tracked) && role !== 'coach' && landingSchool && !landingHidden && !firstQHasLanding && !onRoster(coaches, landingSchool.name) && (() => {
             const link = landingLinkFor(landingSchool, infoForm.sport, athleteGender);
             return (
               <div className="landing-strip">
@@ -4241,7 +4328,7 @@ export default function AppHome() {
                     ? (link ? ' Add it to your list, and fill out their questionnaire while you\u2019re here.' : ' Add it to your list.')
                     : (link ? ' Start your list with it, and fill out their questionnaire while you\u2019re here.' : ' Start your list with it.')}
                 </div>
-                <button type="button" className="btn ghost small" onClick={addLandingSchool} disabled={landingBusy}>
+                <button type="button" className="btn ghost small" onClick={() => addLandingSchool()} disabled={landingBusy}>
                   {landingBusy ? 'Adding…' : `Add ${landingSchool.name}`}
                 </button>
                 {link && !landingSchool.sent && (

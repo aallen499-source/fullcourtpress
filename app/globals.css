@@ -4062,3 +4062,22 @@ body:has([class*="__coachView"]) {
   body:has(.qr-print-page) .site-nav,
   body:has(.qr-print-page) footer { display: none !important; }
 }
+
+/* First questionnaire card, top of Today (app/app/FirstQuestionnaire.jsx, Dec 21 2026). */
+.fq { position: relative; border: 1px solid var(--gold); border-radius: 10px; background: #fffaf0; padding: 18px 20px; margin: 8px 0 10px; }
+.fq-k { font-size: 0.8125rem; font-weight: 600; color: #8f6712; margin-bottom: 4px; padding-right: 28px; }
+.fq h3 { font-family: var(--serif, Georgia, serif); font-weight: 500; font-size: 1.45rem; line-height: 1.2; letter-spacing: -0.005em; text-transform: none; margin: 0 0 6px; color: var(--ink); }
+.fq p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--sub); max-width: 60ch; }
+.fq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; }
+.fq a.btn { text-decoration: none; display: inline-block; text-align: center; }
+.fq-link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 0.875rem; color: var(--sub); text-decoration: underline; cursor: pointer; }
+.fq-x { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; background: none; border: 0; font-size: 1.2rem; line-height: 1; color: var(--sub); cursor: pointer; }
+.fq-ask { border-top: 1px solid #ecdcb4; margin-top: 16px; padding-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.fq-ask b { font-size: 0.95rem; }
+.fq-sent { border-color: #b9d3bf; background: #f6faf6; }
+.fq-sent .fq-k { color: #3f7a4e; }
+@media (max-width: 560px) {
+  .fq { padding: 16px; }
+  .fq .btn.gold { width: 100%; }
+  .fq-ask b { width: 100%; }
+}
