@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import Link from 'next/link';
 import * as tus from 'tus-js-client';
 import { createClient } from '@/lib/supabase-browser';
@@ -15,7 +15,7 @@ import PhotoCropper from './PhotoCropper';
 import { schoolsForSport } from '@/lib/college-sports-data';
 import { danceSchools } from '@/lib/college-dance-data';
 import { SCHOOL_STATES } from '@/lib/college-states';
-import { QUESTIONNAIRES } from '@/lib/questionnaires';
+import { mergeQuestionnaires } from '@/lib/questionnaire-directory';
 import { isShowcase, isListable, namedPrograms } from '@/lib/showcases';
 import { listMatches, schoolKey, genderOfText, athleteGenderFrom, sportOfText } from '@/lib/list-matches';
 import { matchQuestionnaire } from '@/lib/questionnaire-match';
@@ -544,11 +544,13 @@ export default function AppHome() {
   const [qState, setQState] = useState('all');
   const [qLevel, setQLevel] = useState('all');
   const [qGender, setQGender] = useState('all');
-  const [qConfirmUrl, setQConfirmUrl] = useState(null); // row awaiting "did you fill it out?"
+  const [qConfirmRow, setQConfirmRow] = useState(null); // row awaiting "did you fill it out?"
   const [qDoneUrls, setQDoneUrls] = useState(() => new Set()); // logged to roster this session
   const [rosterView, setRosterView] = useState('all'); // 'all' | 'questionnaires'
   const [approvedSubmissions, setApprovedSubmissions] = useState([]);
   const [approvedQuestionnaires, setApprovedQuestionnaires] = useState([]);
+  // The same list the public questionnaire pages show.
+  const sharedQuestionnaires = useMemo(() => mergeQuestionnaires(approvedQuestionnaires), [approvedQuestionnaires]);
   const [suggestSchoolOpen, setSuggestSchoolOpen] = useState(false);
   const [suggestForm, setSuggestForm] = useState({ name: '', division: 'D1', state: '', conference: '' });
   const [suggestStatus, setSuggestStatus] = useState('');
@@ -1204,9 +1206,9 @@ export default function AppHome() {
   // roster. If a coach for that school already exists we stamp that row;
   // otherwise we add a school-level entry so the questionnaire is tracked even
   // before a specific coach is known.
-  function openQuestionnaire(url) {
+  function openQuestionnaire(url, rowKey) {
     window.open(url, '_blank', 'noopener');
-    setQConfirmUrl(url);
+    setQConfirmRow(rowKey);
   }
 
   async function addQuestionnaireToRoster([school, , level, , sport, url]) {
@@ -3855,25 +3857,22 @@ export default function AppHome() {
     coaches.filter((c) => c.questionnaire_url).map((c) => c.questionnaire_url)
   );
   const allQuestionnaires = (() => {
-    const seen = new Set();
-    const out = [];
-    const push = (row) => {
-      const url = row[5];
-      if (!url || seen.has(url)) return;
-      seen.add(url);
-      out.push(row);
-    };
-    // Fully-tagged shared rows first (they carry state/gender/sport), then the
-    // athlete's own roster links LAST — a coach row has no state or gender, so
-    // if it won the url dedup it would blank those fields and drop the school
-    // out of the State/Team filters. The "Yours" tag is derived separately from
-    // myQuestionnaireUrls, so a shared row a user also saved still shows it.
-    approvedQuestionnaires.forEach((s) => push([s.school || '', s.state || '', s.level || '', s.gender || '', s.sport || '', s.url]));
-    QUESTIONNAIRES.forEach((r) => push(r));
-    coaches
-      .filter((c) => c.questionnaire_url)
-      .forEach((c) => push([c.school || '', '', c.level || '', '', normQSport(c.sport), c.questionnaire_url]));
-    return out;
+    // Shared rows are NOT de-duplicated by link: many schools run one form for
+    // every sport or for both teams, and each needs its own row to show up
+    // under its own filter (lib/questionnaire-directory.js).
+    //
+    // The athlete's own roster links go last, and only when the link isn't
+    // already in the shared list: a coach row has no state or gender. The
+    // "Yours" tag comes from myQuestionnaireUrls, so a shared row a user also
+    // saved still shows it.
+    const seen = new Set(sharedQuestionnaires.map((r) => r[5]));
+    const own = [];
+    for (const c of coaches) {
+      if (!c.questionnaire_url || seen.has(c.questionnaire_url)) continue;
+      seen.add(c.questionnaire_url);
+      own.push([c.school || '', '', c.level || '', '', normQSport(c.sport), c.questionnaire_url]);
+    }
+    return [...sharedQuestionnaires, ...own];
   })();
 
   const qSports = [...new Set(allQuestionnaires.map((r) => r[4]).filter(Boolean))].sort();
@@ -3890,17 +3889,12 @@ export default function AppHome() {
     return !q || school.toLowerCase().includes(q) || st.toLowerCase().includes(q);
   });
 
-  // The first-questionnaire card. Its rows skip the de-dupe by link above:
-  // many schools run one form for every sport, and only one of those sports
-  // survives it.
+  // The first-questionnaire card.
   const qAnswers = questionnaireFields();
   const landingPending = Boolean(landingSchoolOf(user)) && !landingChecked;
   const firstQView = role === 'coach' || landingPending ? null : firstQuestionnaire({
     coaches,
-    rows: [
-      ...approvedQuestionnaires.map((s) => [s.school || '', s.state || '', s.level || '', s.gender || 'Both', s.sport || '', s.url]),
-      ...QUESTIONNAIRES,
-    ],
+    rows: sharedQuestionnaires,
     sport: infoForm.sport || '',
     athleteGender,
     answers: qAnswers.length,
@@ -5015,13 +5009,16 @@ export default function AppHome() {
             <div className="empty"><b>No questionnaires match</b>Try a different state or division.</div>
           ) : (
             questionnaireResults.slice(0, 200).map((row) => {
-              const [school, st, level, gender, , url] = row;
+              const [school, st, level, gender, sport, url] = row;
+              // One link can be several rows (one form, every sport), so the
+              // row is what is asked about, not the link.
+              const rowKey = `${school}|${gender}|${sport}|${url}`;
               const team = gender === 'Both' ? 'Boys & girls' : gender === 'Men' ? 'Boys' : gender === 'Women' ? 'Girls' : '';
               // Athlete-added rows have blank state/gender — only show the parts we have.
-              const meta = [st, level, team].filter(Boolean).join(' · ');
+              const meta = [qSport === 'all' ? sport : '', st, level, team].filter(Boolean).join(' · ');
               const mine = myQuestionnaireUrls.has(url);
               return (
-                <div key={url} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
+                <div key={rowKey} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
                   <div>
                     <span style={{ fontWeight: 700, fontSize: 14 }}>{school}</span>{' '}
                     {meta && <span className="merge-tag">{meta}</span>}
@@ -5029,13 +5026,13 @@ export default function AppHome() {
                   </div>
                   {qDoneUrls.has(url) ? (
                     <span className="name-sub" style={{ color: 'var(--green)', whiteSpace: 'nowrap' }}>✓ In your roster</span>
-                  ) : qConfirmUrl === url ? (
+                  ) : qConfirmRow === rowKey ? (
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap' }}>
                       <span className="name-sub">Filled it out?</span>
-                      <button className="btn gold small" onClick={() => { addQuestionnaireToRoster(row); setQConfirmUrl(null); }}>
+                      <button className="btn gold small" onClick={() => { addQuestionnaireToRoster(row); setQConfirmRow(null); }}>
                         Yes, track it
                       </button>
-                      <button className="btn ghost small" onClick={() => setQConfirmUrl(null)}>
+                      <button className="btn ghost small" onClick={() => setQConfirmRow(null)}>
                         Not yet
                       </button>
                     </div>
@@ -5049,7 +5046,7 @@ export default function AppHome() {
                       >
                         {qLinkCopied === school ? 'Copied ✓' : 'Copy profile link'}
                       </button>
-                      <button className="btn ghost small" style={{ whiteSpace: 'nowrap' }} onClick={() => openQuestionnaire(url)}>
+                      <button className="btn ghost small" style={{ whiteSpace: 'nowrap' }} onClick={() => openQuestionnaire(url, rowKey)}>
                         Open form ↗
                       </button>
                     </div>
