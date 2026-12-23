@@ -1,0 +1,6 @@
+<h2>Sign in to RecruitGrid</h2>
+<p>Here is your sign-in code:</p>
+<p style="font-size:32px;font-weight:bold;letter-spacing:6px;font-family:monospace;margin:16px 0">{{ .Token }}</p>
+<p>Type it on the RecruitGrid page you have open. Or tap below to sign in.</p>
+<p><a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=/app">Sign me in</a></p>
+<p>The code and the link work for one hour. If you didn't ask for this, you can ignore this email.</p>

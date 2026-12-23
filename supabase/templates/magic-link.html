@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in to RecruitGrid</title></head>
+<body style="margin:0;padding:0;background:#faf7f1;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">The code works for one hour.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf7f1;padding:24px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fffdf9;border:1px solid #e5dfd3;border-radius:14px;overflow:hidden;">
+<tr><td style="background:#16151a;padding:16px 28px;">
+<span style="vertical-align:middle;font:800 17px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;letter-spacing:.02em;color:#ffffff;">RECRUIT<span style="color:#e8b23b;">GRID</span></span>
+</td></tr>
+<tr><td style="padding:32px 36px 0;">
+<h1 style="margin:0;font:500 30px/1.18 Newsreader,Georgia,'Times New Roman',serif;color:#1b1a17;">Sign in to RecruitGrid</h1>
+</td></tr>
+<tr><td style="padding:14px 36px 4px;">
+<p style="margin:0 0 14px;font:400 16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;color:#1b1a17;">Here is your sign-in code:</p>
+<div style="display:inline-block;padding:14px 24px;margin:0 0 18px;border:1px solid #e5dfd3;border-radius:10px;background:#faf7f1;font:700 34px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:6px;color:#1b1a17;">{{ .Token }}</div>
+<p style="margin:0 0 14px;font:400 16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;color:#1b1a17;">Type it on the RecruitGrid page you have open. Or tap below to sign in.</p>
+</td></tr>
+<tr><td style="padding:4px 36px 14px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#1b1a17;border-radius:8px;">
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=magiclink&next=/app" style="display:inline-block;padding:14px 26px;font:700 16px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;color:#ffffff;text-decoration:none;">Sign me in</a>
+</td></tr></table></td></tr>
+<tr><td style="padding:12px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+<tr><td style="padding:16px 36px 22px;border-top:1px solid #e5dfd3;font:400 12px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;color:#6f6a60;text-align:center;">
+<span style="color:#6f6a60;">The code and the link work for one hour. If you didn't ask for this, you can ignore this email.</span>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>
