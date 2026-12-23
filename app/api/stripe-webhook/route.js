@@ -2,6 +2,7 @@ import { planLabel } from '@/lib/plans';
 import Stripe from 'stripe';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { subscriptionConfirmationEmail } from '@/lib/emails/subscription-confirmation';
+import { playbookEmail } from '@/lib/emails/plan-notices';
 import { parentPaidEmail } from '@/lib/emails/parent-upgrade';
 import { isAccountId } from '@/lib/parent-upgrade';
 import { isGiftSession, recordGift, deliverGift, sendGiftEmail } from '@/lib/season-gift';
@@ -194,14 +195,7 @@ async function deliverPlaybook({ email, name }) {
       from: 'RecruitGrid <info@recruitgrid.app>',
       reply_to: 'info@recruitgrid.app',
       to: email,
-      subject: 'Your Recruiting Playbook',
-      html: `<div style="font:15px/1.6 -apple-system,Arial,sans-serif;max-width:520px;color:#24252a;">
-        <p>Hi${first ? ' ' + first : ''}, thanks for buying the Playbook.</p>
-        <p><a href="${link}" style="display:inline-block;background:#16151a;color:#e8b23b;padding:12px 22px;border-radius:7px;text-decoration:none;font-weight:600;">Download the PDF</a></p>
-        <p style="font-size:13.5px;color:#6b6e75;">The link works for 30 days. Save the file somewhere you will find it again. The worksheets at the back are meant to be printed.</p>
-        <p style="font-size:13.5px;color:#6b6e75;">If the link ever stops working, reply to this email and I will send you another.</p>
-        <p>Angela</p>
-      </div>`,
+      ...playbookEmail({ firstName: first, link }),
     }),
   });
   if (!res.ok) throw new Error(`Playbook email failed: ${res.status} ${await res.text()}`);

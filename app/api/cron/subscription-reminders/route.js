@@ -1,7 +1,7 @@
-import { planLabel } from '@/lib/plans';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { isFreeGrant, GIFT_REMINDER_DAYS } from '@/lib/plan-access';
 import { giftEndingEmail } from '@/lib/emails/gift-ending';
+import { planNoticeEmail } from '@/lib/emails/plan-notices';
 import { upgradeToken } from '@/lib/parent-upgrade';
 
 // Vercel Cron calls this on a schedule (see vercel.json) with an
@@ -33,73 +33,6 @@ async function sendReminderEmail(to, subject, html) {
   if (!res.ok) {
     throw new Error(`Resend API error (${res.status}): ${await res.text()}`);
   }
-}
-
-function emailFor(plan, endDate) {
-  const formatted = new Date(endDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-  const isFixedTerm = (plan || '').toLowerCase().includes('season') || (plan || '').toLowerCase().includes('team');
-
-  // Team plans (Dec 19 2026): the athlete didn't pay, their coach did, so
-  // they hear that the team's season ends and they can ask the coach or
-  // pick their own plan. The coach hears that renewing keeps the athletes.
-  const lowerPlan = (plan || '').toLowerCase();
-  if (lowerPlan === 'team member') {
-    return {
-      subject: `Your team's RecruitGrid season ends ${formatted}`,
-      html: `
-        <p>Hi! A quick heads up that your team's RecruitGrid plan, the one your coach set up, ends on <b>${formatted}</b>.</p>
-        <p>After that your account moves to the Free plan. Everything you've added stays: your coaches, notes, film and profile.
-        The Free plan holds 10 coaches and 2 uploaded videos, and camp prices, sign-up links and Coach Finder are on the paid plans.</p>
-        <p>If your coach renews the team, your access carries on by itself. You can also pick your own plan any time at
-        <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → Plans.</p>
-      `,
-    };
-  }
-  // School / club plan (Dec 20 2026): set up by hand and renewed by email,
-  // so there is no checkout to point to.
-  if (/team.*club.*school/.test(lowerPlan)) {
-    return {
-      subject: `Your RecruitGrid school year ends ${formatted}`,
-      html: `
-        <p>Hi! A quick heads up that your school's RecruitGrid plan ends on <b>${formatted}</b>. It doesn't auto-renew.</p>
-        <p>After that date your athletes move to the Free plan. Everything they've added stays, and your team and invite link stay too.</p>
-        <p>To renew for next year, or change how many athletes it covers, just reply to this email. When it's renewed, every athlete
-        on your team carries on automatically, with nothing for them to do.</p>
-      `,
-    };
-  }
-  if (/team.*club/.test(lowerPlan)) {
-    return {
-      subject: `Your Team / Club season ends ${formatted}`,
-      html: `
-        <p>Hi! A quick heads up that your <b>Team / Club</b> plan on RecruitGrid ends on <b>${formatted}</b>. It doesn't auto-renew.</p>
-        <p>After that date your athletes move to the Free plan. Everything they've added stays, and your team and invite code stay too.
-        If you renew, every athlete on your team gets the new season automatically, with nothing for them to do.</p>
-        <p>To renew, head to <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → Team.</p>
-      `,
-    };
-  }
-  if (isFixedTerm) {
-    return {
-      subject: `Your ${plan} access ends ${formatted}`,
-      html: `
-        <p>Hey, quick heads up that your <b>${plan}</b> access on RecruitGrid ends on <b>${formatted}</b>.</p>
-        <p>This plan doesn't auto-renew, so once that date passes you'll drop back to the Free plan's limits
-        (10 coaches and 2 uploaded videos; camp prices, sign-up links and Coach Finder are on the paid plans).
-        Everything you've added stays. If you want to keep full access, head to
-        <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → Plans to renew.</p>
-      `,
-    };
-  }
-  return {
-    subject: `Your ${planLabel(plan) || 'Athlete Yearly'} plan renews ${formatted}`,
-    html: `
-      <p>Just a heads up, your <b>${planLabel(plan) || 'Athlete Yearly'}</b> plan on RecruitGrid will automatically renew on
-      <b>${formatted}</b>.</p>
-      <p>Nothing to do if that's what you want. If you'd rather cancel or make changes first, head to
-      <a href="https://recruitgrid.app/app">recruitgrid.app/app</a> → My Info → Manage Billing.</p>
-    `,
-  };
 }
 
 export async function GET(request) {
@@ -148,7 +81,7 @@ export async function GET(request) {
             // whole college list).
             keepsFinder: Date.parse(profile.created_at) < Date.parse('2026-11-11T00:00:00Z'),
           })
-        : emailFor(sub.plan, sub.current_period_end);
+        : planNoticeEmail(sub.plan, sub.current_period_end);
       await sendReminderEmail(profile.login_email, subject, html);
       await admin.from('subscriptions').update({ reminder_sent_at: new Date().toISOString() }).eq('user_id', sub.user_id);
       results.push({ user_id: sub.user_id, sent: true });
