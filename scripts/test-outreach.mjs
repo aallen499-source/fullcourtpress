@@ -1,4 +1,4 @@
-import { wallDraft, joinAnd, countWord } from '../lib/outreach.js';
+import { wallDraft, joinAnd, countWord, formsDraft, recruitPhrase, newYearDraft, newYearFits, newYearHold, NEW_YEAR } from '../lib/outreach.js';
 
 let failures = 0;
 const ok = (label, cond) => {
@@ -81,6 +81,53 @@ group('helpers');
   ok('joinAnd of one', joinAnd(['A', false]) === 'A');
   ok('countWord 3', countWord(3) === 'three');
   ok('countWord 10', countWord(10) === '10');
+}
+
+group('questionnaires done, no emails yet (Dec 24)');
+{
+  const base = { name: 'Jordan Smith', role: 'athlete', schools: 10, forms: 9, position: 'IOL', sport: 'Football', gradYear: 2028, stateName: 'Ohio' };
+  const d = formsDraft(base);
+  // The wording Angela read and approved on 2026-12-24.
+  ok('matches the approved note', d.subject === 'Nine questionnaires is a great start' && d.body === `Hi Jordan,
+
+Angela here, I built RecruitGrid. I looked at how your account is going, and it stood out.
+
+You have 10 schools on your list and you've marked nine of their recruiting questionnaires as done. Most people haven't started theirs yet, so well done.
+
+The next step is a short email to one of those coaches. Pick the school you like most and send something like this:
+
+"Coach [Last name], I filled out your recruiting questionnaire. I'm an offensive lineman from Ohio in the class of 2028, and I'd like to learn more about your program. My profile is here: [your link]"
+
+If you'd like help, reply with the name of the school and I'll help you find the right coach to write to.
+
+If a parent helps with your recruiting, feel free to forward this to them.
+
+Angela
+RecruitGrid`);
+  ok('all of them done says "all six"', formsDraft({ ...base, schools: 6, forms: 6 }).body.includes("six schools on your list and you've marked all six of their"));
+  const par = formsDraft({ ...base, role: 'parent' }).body;
+  ok('parent: no name in the greeting, email comes from the athlete', par.startsWith('Hi there,') && par.includes('a short email from Jordan to one') && !par.includes('If a parent helps'));
+  const bare = formsDraft({ schools: 5, forms: 5 }).body;
+  ok('nothing on the profile still reads', bare.includes("I'm a recruit, and I'd like") && !/undefined|null/.test(bare));
+  ok('odd positions fall back to the sport', recruitPhrase({ position: 'ATH / WR / S', sport: 'Football ' }) === 'a football recruit');
+}
+
+group('New Year note (Dec 24)');
+{
+  const DAY = 86400000;
+  const all = ['athlete', 'parent'].flatMap((role) => [0, 3].flatMap((schools) => ['Jordan Smith', ''].map((name) => newYearDraft({ name, role, schools }).body)));
+  ok('no dashes, blanks or gaps in any version', all.every((b) => !/[–—]|undefined|null| {2}|\n{3}/.test(b)));
+  ok('with schools', all[0] !== all[2] && newYearDraft({ name: 'Jordan', schools: 3 }).body.includes('Your list and your profile are right where you left them.'));
+  ok('no schools never mentions a list they have', !newYearDraft({ name: 'Jordan', schools: 0 }).body.includes('your list and'));
+  ok('held on Jan 3 at 11:59 PM Pacific', newYearHold(Date.parse('2027-01-03T23:59:00-08:00')) !== '');
+  ok('opens on Jan 4 at midnight Pacific', newYearHold(Date.parse('2027-01-04T00:00:00-08:00')) === '');
+  ok('closed in February', newYearHold(NEW_YEAR.closes) !== '');
+  const now = Date.parse('2027-01-05T18:00:00Z');
+  const fits = (o) => newYearFits({ joinedAt: Date.parse('2026-12-10T18:00:00Z'), lastActive: Date.parse('2026-12-11T18:00:00Z'), now, ...o });
+  ok('quiet since December fits', fits({}));
+  ok('one earlier note still fits, two does not', fits({ notes: 1 }) && !fits({ notes: 2 }));
+  ok('back this week does not', !fits({ lastActive: now - 2 * DAY }));
+  ok('joined in November does not', !fits({ joinedAt: Date.parse('2026-11-20T18:00:00Z') }));
 }
 
 if (failures) {

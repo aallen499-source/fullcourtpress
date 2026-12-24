@@ -504,7 +504,7 @@ function ReplyHelper({ accounts, open, setOpen, who, setWho, boxRef }) {
   );
 }
 
-export default function OutreachClient({ partners = null, weekly = null, weeklyReady = false, list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], unsent = [], limit }) {
+export default function OutreachClient({ partners = null, weekly = null, weeklyReady = false, list = [], giftEnd = [], accounts = [], listReady = false, wall, stalled, gift = [], unsent = [], forms = [], newYear = [], limit }) {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyWho, setReplyWho] = useState('');
   const replyRef = useRef(null);
@@ -558,6 +558,28 @@ export default function OutreachClient({ partners = null, weekly = null, weeklyR
             title="Gift of the full plan"
             blurb="Accounts with a two-week gift. Each note is the one written for that family when the gift was given. Send it so they know the gift is there."
             people={gift}
+            limit={limit}
+            empty=""
+            onReply={onReply}
+          />
+        )}
+
+        {forms.length > 0 && (
+          <Section
+            title="Questionnaires done, no emails yet"
+            blurb="Marked five or more questionnaires as done and hasn't written to a coach. The note says well done and gives them one short email to copy."
+            people={forms}
+            limit={limit}
+            empty=""
+            onReply={onReply}
+          />
+        )}
+
+        {newYear.length > 0 && (
+          <Section
+            title="New Year note"
+            blurb="Joined in December, published a profile and went quiet for a week or more. Read and send these from Monday, January 4. Families who already had two notes from you are left out, and a family with two accounts is listed once."
+            people={newYear}
             limit={limit}
             empty=""
             onReply={onReply}

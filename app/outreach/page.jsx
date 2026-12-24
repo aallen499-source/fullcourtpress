@@ -1,10 +1,11 @@
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { wallDraft, stalledDraft, unsentDraft, FREE_COACH_LIMIT } from '@/lib/outreach';
+import { wallDraft, stalledDraft, unsentDraft, formsDraft, newYearDraft, FREE_COACH_LIMIT } from '@/lib/outreach';
+import { pickNotes } from '@/lib/outreach-picks';
 import OutreachClient from './OutreachClient';
 import { hasPaidPlan, hasPaidAccess, isGiftPlan } from '@/lib/plan-access';
-import { describeFacts, familyCheck, SITE_EMAIL_FIELDS, SITE_EMAIL_GAP_DAYS } from '@/lib/list-check';
+import { describeFacts } from '@/lib/list-check';
 import { describeGiftFacts, giftCheckInHold } from '@/lib/gift-notes';
 import { numbersForPage, describeDetails } from '@/lib/weekly-read';
 import { followUpNote, FOLLOW_UP_DAYS, WEEKLY_LIMIT, STATE_NAMES, PARTNER_KINDS } from '@/lib/partner-finder';
@@ -27,6 +28,18 @@ function daysAgo(n) {
 // Outside the component so the render stays pure (react-hooks/purity).
 function nowMsFn() {
   return Date.now();
+}
+
+/** user id -> last sign-in, ms. profiles has no such column, so it comes from the auth list. */
+async function signInTimes(admin) {
+  const at = new Map();
+  for (let page = 1; page < 50; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) break;
+    for (const u of data?.users || []) at.set(u.id, Date.parse(u.last_sign_in_at || '') || 0);
+    if ((data?.users || []).length < 1000) break;
+  }
+  return at;
 }
 
 export default async function OutreachPage() {
@@ -72,10 +85,10 @@ where id = '${user.id}';`}
   }
 
   const recent = daysAgo(3);
-  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }, { data: reads }, { data: coachSends }, { data: films }] =
+  const [{ data: profiles }, { data: coaches }, { data: subs }, { data: sent }, { data: listNotes }, { data: reads }, { data: coachSends }, { data: films }, signedInAt] =
     await Promise.all([
-      admin.from('profiles').select('id, name, login_email, public_published, published_at, created_at, is_owner, role, free_limit_email_at, grad_year, email_reminders, parent_email, parent_confirmed_email, challenge_started_at, challenge_day, email_challenge, challenge_day_sent_at, setup_nudge1_at, setup_nudge2_at, first_email_nudge1_at, first_email_nudge2_at'),
-      admin.from('coaches').select('user_id, status, school, tier, last_emailed_at, created_at'),
+      admin.from('profiles').select('id, name, login_email, public_published, published_at, created_at, is_owner, role, free_limit_email_at, grad_year, email_reminders, parent_email, parent_confirmed_email, challenge_started_at, challenge_day, email_challenge, challenge_day_sent_at, setup_nudge1_at, setup_nudge2_at, first_email_nudge1_at, first_email_nudge2_at, email_product_updates, sport, position, school_state'),
+      admin.from('coaches').select('user_id, status, school, tier, last_emailed_at, created_at, updated_at, status_changed_at, questionnaire_submitted_at'),
       admin.from('subscriptions').select('user_id, plan, status, current_period_end, updated_at, reminder_sent_at'),
       admin.from('outreach_sends').select('user_id, kind, sent_at, to_email'),
       // Drafts from the morning list check (lib/list-notes.js), plus the ones
@@ -91,7 +104,8 @@ where id = '${user.id}';`}
         .select('label, created_at, read, facts, details, warnings')
         .order('created_at', { ascending: false }).limit(1),
       admin.from('coach_sends').select('user_id'),
-      admin.from('film').select('user_id'),
+      admin.from('film').select('user_id, created_at'),
+      signInTimes(admin),
     ]);
 
   const coachCount = new Map();
@@ -237,48 +251,43 @@ where id = '${user.id}';`}
     .filter((d) => d.kind === 'gift_end')
     .map((d) => (d.sentAt ? d : { ...d, hold: giftCheckInHold((subs || []).filter((s) => s.user_id === d.id), giftNow) }));
 
-  // Published a profile and never wrote to a coach (2026-12-19). On Dec 19
-  // that was 49 of the 64 published profiles, nearly all published inside
-  // setup on day one. Same courtesy rules as the list notes: no account
-  // mid-challenge, none within 2 days of an automatic email, none that turned
-  // reminders off, no family or coach accounts, nobody who has graduated, and
-  // nobody Angela wrote to in the last week. Anyone who emails a coach drops
-  // off on their own. Once sent, the card stays for the record.
-  const wrote = new Set((coachSends || []).map((r) => r.user_id));
-  for (const c of coaches || []) {
-    if (c.last_emailed_at || (c.status && c.status !== 'not_contacted')) wrote.add(c.user_id);
-  }
+  // The personal notes: questionnaires done but no emails, the New Year note
+  // and "profile never sent". Who gets which is in lib/outreach-picks.js.
+  const picks = pickNotes({ profiles, coaches, films, sent, coachSends, signedInAt, now: nowMsFn() });
+  const sentLast = (a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0);
+  const forms = picks.forms
+    .map((p) => {
+      const row = base(p, 'forms');
+      const done = picks.formCount.get(p.id) || 0;
+      const { subject, body } = formsDraft({
+        name: p.name,
+        role: p.role || '',
+        schools: row.coaches,
+        forms: done,
+        position: p.position || '',
+        sport: p.sport || '',
+        gradYear: p.grad_year || '',
+        stateName: STATE_NAMES[p.school_state] || '',
+      });
+      return { ...row, kind: 'forms', subject, body, plan: `${done} questionnaires done` };
+    })
+    .sort((a, b) => sentLast(a, b) || b.coaches - a.coaches);
+  const newYear = picks.newYear
+    .map((p) => {
+      const row = base(p, 'new_year');
+      const { subject, body } = newYearDraft({ name: p.name, role: p.role || '', schools: row.coaches });
+      return { ...row, kind: 'new_year', subject, body, hold: picks.hold };
+    })
+    .sort((a, b) => sentLast(a, b) || b.coaches - a.coaches);
+
   const hasFilm = new Set((films || []).map((r) => r.user_id));
-  const isFamily = familyCheck(profiles || []);
-  const nowMs = nowMsFn();
-  const DAY = 86400000;
-  const anyNoteAt = new Map();
-  for (const s of sent || []) {
-    if (!anyNoteAt.get(s.user_id) || s.sent_at > anyNoteAt.get(s.user_id)) anyNoteAt.set(s.user_id, s.sent_at);
-  }
-  const thisYear = new Date().getUTCFullYear();
-  const gradCutoff = thisYear + (new Date().getUTCMonth() >= 6 ? 1 : 0);
   const firstSchoolOf = new Map();
   const TIER_ORDER = { target: 0, safety: 1, dream: 2 };
   for (const c of coaches || []) {
     const prev = firstSchoolOf.get(c.user_id);
     if (!prev || (TIER_ORDER[c.tier] ?? 3) < (TIER_ORDER[prev.tier] ?? 3)) firstSchoolOf.set(c.user_id, c);
   }
-  const unsent = (profiles || [])
-    .filter((p) => !p.is_owner && p.role !== 'coach' && !isFamily(p))
-    .filter((p) => p.public_published && !wrote.has(p.id))
-    .filter((p) => {
-      if (lastSent.get(`${p.id}|unsent`)) return true; // keep sent cards visible
-      if (p.email_reminders === false) return false;
-      const gy = parseInt(p.grad_year, 10);
-      if (gy && gy < gradCutoff) return false;
-      if (nowMs - Date.parse(p.created_at || 0) < 3 * DAY) return false;
-      if (p.challenge_started_at && p.email_challenge !== false && (p.challenge_day || 0) < 7) return false;
-      if (SITE_EMAIL_FIELDS.some((f) => p[f] && nowMs - Date.parse(p[f]) < SITE_EMAIL_GAP_DAYS * DAY)) return false;
-      const lastNote = anyNoteAt.get(p.id);
-      if (lastNote && nowMs - Date.parse(lastNote) < 7 * DAY) return false;
-      return true;
-    })
+  const unsent = picks.unsent
     .map((p) => {
       const row = base(p, 'unsent');
       const { subject, body } = unsentDraft({
@@ -291,7 +300,7 @@ where id = '${user.id}';`}
       });
       return { ...row, kind: 'unsent', subject, body };
     })
-    .sort((a, b) => (a.sentAt ? 1 : 0) - (b.sentAt ? 1 : 0) || new Date(b.signedUp) - new Date(a.signedUp));
+    .sort((a, b) => sentLast(a, b) || new Date(b.signedUp) - new Date(a.signedUp));
 
   // For the reply helper's "who wrote to you" box.
   const accounts = (profiles || [])
@@ -352,6 +361,8 @@ where id = '${user.id}';`}
       stalled={stalled}
       gift={gift}
       unsent={unsent}
+      forms={forms}
+      newYear={newYear}
       limit={FREE_COACH_LIMIT}
     />
   );

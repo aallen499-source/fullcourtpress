@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { giftCheckInHold } from '@/lib/gift-notes';
+import { newYearHold } from '@/lib/outreach';
 
 // Sends one personal email to one family, from the owner's own address.
 //
@@ -48,6 +49,13 @@ export async function POST(request) {
     const { data: subs } = await admin.from('subscriptions').select('plan, current_period_end, reminder_sent_at').eq('user_id', userId);
     const hold = giftCheckInHold(subs || []);
     if (hold) return Response.json({ error: hold }, { status: 409 });
+  }
+
+  // The New Year note has dates (lib/outreach.js NEW_YEAR). 400, not 409: the
+  // page reads a 409 as "already sent".
+  if (kind === 'new_year') {
+    const hold = newYearHold();
+    if (hold) return Response.json({ error: hold }, { status: 400 });
   }
 
   // Sending to yourself is how she tests the wording, so it stays allowed.
