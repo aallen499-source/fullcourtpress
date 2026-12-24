@@ -62,7 +62,15 @@ function ParentInner() {
     return (
       <>
         <h1>{copy.done(first)}</h1>
-        <p>{copy.doneBody}</p>
+        <p style={{ marginTop: 14 }}>{copy.doneBody}</p>
+        {action === 'confirm' && (
+          <p style={{ marginTop: 14 }}>
+            <b>You don&rsquo;t need your own account.</b>{' '}
+            {first
+              ? `To see everything, sign in together with ${first} using ${first}’s email. The sign-in code goes to ${first}’s inbox.`
+              : 'To see everything, sign in together with your athlete using their email. The sign-in code goes to their inbox.'}
+          </p>
+        )}
       </>
     );
   }
