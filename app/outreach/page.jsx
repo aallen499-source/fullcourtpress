@@ -320,9 +320,11 @@ where id = '${user.id}';`}
 
   // Partners (lib/partner-finder.js, supabase/92). Before the SQL is run the
   // tables don't exist: the section then says so instead of breaking the page.
-  const [{ data: leads, error: leadsError }, { data: finder }] = await Promise.all([
+  const [{ data: leads, error: leadsError }, { data: finder }, { error: codeEmailError }] = await Promise.all([
     admin.from('partner_leads').select('*').order('created_at', { ascending: false }).limit(80),
     admin.from('partner_finder_settings').select('*').eq('id', 1).maybeSingle(),
+    // Missing until supabase/96 is run; "Send their code" says so until then.
+    admin.from('partner_leads').select('code_sent_at').limit(1),
   ]);
   const followDue = daysAgo(FOLLOW_UP_DAYS);
   const partnerRows = (leads || []).map((l) => ({
@@ -344,6 +346,8 @@ where id = '${user.id}';`}
     lastRun: finder?.last_run || null,
     lastRunAt: finder?.last_run_at || null,
     limit: WEEKLY_LIMIT,
+    followUpDays: FOLLOW_UP_DAYS,
+    codeEmailReady: !codeEmailError,
     stateNames: STATE_NAMES,
     kindNames: PARTNER_KINDS,
   };

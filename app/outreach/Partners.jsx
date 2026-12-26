@@ -1,14 +1,19 @@
 'use client';
 
 // Partners on /outreach (added 2026-12-19). See lib/partner-finder.js.
-// Angela sends every note from her own mail ("Open in Mail"), then marks it
-// sent here. Nothing on this page sends an email.
+// First notes and follow-ups go from Angela's own mail: "Open in Mail" fills
+// the note in and marks it sent here, with an Undo. Resend bans cold email, so
+// the only email this section sends itself is "Send their code", to a partner
+// who has already said yes (lib/emails/partner-code.js).
 
 import { useState } from 'react';
+import { partnerCodeNote } from '@/lib/emails/partner-code';
 import styles from './outreach.module.css';
 
+const DAY = 24 * 60 * 60 * 1000;
+// Her own dates (a note sent at 5 PM is that day's note, not tomorrow's).
 const fmt = (d) =>
-  d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+  d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Los_Angeles' }) : '';
 
 const KIND_ONE = { club: 'Club team', trainer: 'Trainer', photographer: 'Photographer' };
 
@@ -17,9 +22,16 @@ async function post(payload) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+    // Opening the mail app can put this page to sleep on a phone; this lets
+    // the "marked sent" request finish anyway.
+    keepalive: true,
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.error) throw new Error(json.error || `Something went wrong (${res.status}).`);
+  if (!res.ok || json.error) {
+    const err = new Error(json.error || `Something went wrong (${res.status}).`);
+    err.sentAt = json.sentAt;
+    throw err;
+  }
   return json;
 }
 
@@ -68,7 +80,34 @@ function MakeCode({ lead, onMade }) {
   );
 }
 
-function LeadCard({ lead, startOpen, onChange }) {
+// Where a card was, once its note has been opened in Mail and marked sent.
+function JustSent({ lead, onUndone }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  async function undo() {
+    setBusy(true);
+    setMsg('');
+    try {
+      await post({ action: 'unsent', id: lead.id });
+      onUndone(lead.id);
+    } catch (e) {
+      setMsg(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={`${styles.card} ${styles.justSent}`}>
+      <div>
+        <span className={styles.done}>Marked sent</span> <span className={styles.justSentWho}>{lead.name}</span>
+        <div className={styles.pSub}>Follow-up on {fmt(lead.followUpOn)}. Changed your mind, or it didn&apos;t send? Undo puts the note back.</div>
+        {msg && <div className={styles.note}>{msg}</div>}
+      </div>
+      <button type="button" className={styles.ghostSmall} disabled={busy} onClick={undo}>Undo</button>
+    </div>
+  );
+}
+
+function LeadCard({ lead, startOpen, onChange, onSent }) {
   const [open, setOpen] = useState(startOpen);
   const [subject, setSubject] = useState(lead.note_subject || '');
   const [body, setBody] = useState(lead.note_body || '');
@@ -76,14 +115,27 @@ function LeadCard({ lead, startOpen, onChange }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
-  async function act(action, extra = {}) {
+  async function act(action) {
     setBusy(true);
     setMsg('');
     try {
-      await post({ action, id: lead.id, ...extra });
-      onChange(lead.id, action === 'sent' ? { status: 'sent', sent_at: new Date().toISOString(), note_subject: subject, note_body: body } : { status: action });
+      await post({ action, id: lead.id });
+      onChange(lead.id, { status: action });
     } catch (e) {
       setMsg(e.message);
+      setBusy(false);
+    }
+  }
+  // Runs from "Open in Mail" as well as "I sent it". The link still opens the
+  // mail app by itself, so a failure here never stops the note.
+  async function markSent(opened) {
+    setBusy(true);
+    setMsg('');
+    try {
+      const out = await post({ action: 'sent', id: lead.id, subject, body });
+      onSent(lead.id, { status: 'sent', sent_at: out.sent_at, note_subject: subject, note_body: body });
+    } catch (e) {
+      setMsg(opened ? `Your note opened, but this page couldn’t mark it sent (${e.message}) Press “I sent it” once it’s gone.` : e.message);
       setBusy(false);
     }
   }
@@ -132,15 +184,17 @@ function LeadCard({ lead, startOpen, onChange }) {
           <label className={styles.label} htmlFor={`pb-${lead.id}`}>Your note</label>
           <textarea id={`pb-${lead.id}`} className={styles.textarea} rows={20} value={body} onChange={(e) => setBody(e.target.value)} />
           <div className={styles.hint}>
-            Sends from your own mail, so replies come straight to you. After it&apos;s sent, press &quot;I sent it&quot; so the follow-up date starts.
+            {lead.email
+              ? 'Open in Mail fills this in for you to send from your own address. It’s marked sent here at the same time, and you can undo that.'
+              : 'Copy this into their contact form, then press “I sent it” so the follow-up date starts.'}
           </div>
           <div className={styles.actions}>
-            {lead.email && <a className={styles.send} href={mailtoFor(lead.email, subject, body)}>Open in Mail</a>}
+            {lead.email && <a className={styles.send} href={mailtoFor(lead.email, subject, body)} onClick={() => markSent(true)}>Open in Mail</a>}
             {lead.contact_url && (
               <a className={lead.email ? styles.ghost : styles.send} href={lead.contact_url} target="_blank" rel="noopener noreferrer">Contact page</a>
             )}
             <button type="button" className={styles.ghost} onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-            <button type="button" className={styles.ghost} disabled={busy} onClick={() => act('sent', { subject, body })}>I sent it</button>
+            <button type="button" className={styles.ghost} disabled={busy} onClick={() => markSent(false)}>I sent it</button>
             <button type="button" className={styles.ghost} disabled={busy} onClick={() => act('not_fit')}>Not a fit</button>
           </div>
         </>
@@ -159,13 +213,21 @@ function WaitingRow({ lead, onChange }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [showFollow, setShowFollow] = useState(false);
+  // Kept so Undo can bring the follow-up back without a reload.
+  const [followUp] = useState(lead.followUp);
+  const [openedAt] = useState(() => Date.now());
+  const fresh = (d) => !!d && openedAt - new Date(d).getTime() < DAY;
 
   async function act(action) {
     setBusy(true);
     setMsg('');
     try {
       await post({ action, id: lead.id });
-      onChange(lead.id, action === 'followed_up' ? { followed_up_at: new Date().toISOString(), followUp: null } : { status: action });
+      onChange(lead.id, {
+        followed_up: { followed_up_at: new Date().toISOString(), followUp: null },
+        unfollowed: { followed_up_at: null, followUp },
+        unsent: { status: 'new', sent_at: null },
+      }[action] || { status: action });
       setBusy(false);
     } catch (e) {
       setMsg(e.message);
@@ -191,7 +253,9 @@ function WaitingRow({ lead, onChange }) {
         <div className={styles.pFollow}>
           <div className={styles.box}>{lead.followUp.body}</div>
           <div className={styles.actions}>
-            {lead.email && <a className={styles.send} href={mailtoFor(lead.email, lead.followUp.subject, lead.followUp.body)}>Open in Mail</a>}
+            {lead.email && (
+              <a className={styles.send} href={mailtoFor(lead.email, lead.followUp.subject, lead.followUp.body)} onClick={() => act('followed_up')}>Open in Mail</a>
+            )}
             <button type="button" className={styles.ghost} disabled={busy} onClick={() => act('followed_up')}>I sent the follow-up</button>
           </div>
         </div>
@@ -202,6 +266,93 @@ function WaitingRow({ lead, onChange }) {
         {lead.followed_up_at && (
           <button type="button" className={styles.ghostSmall} disabled={busy} onClick={() => act('no_reply')}>Never replied</button>
         )}
+        {lead.followed_up_at && fresh(lead.followed_up_at) && followUp && (
+          <button type="button" className={styles.pUndo} disabled={busy} onClick={() => act('unfollowed')}>Undo the follow-up</button>
+        )}
+        {!lead.followed_up_at && fresh(lead.sent_at) && (
+          <button type="button" className={styles.pUndo} disabled={busy} onClick={() => act('unsent')}>Undo, I didn&apos;t send it</button>
+        )}
+      </div>
+      {msg && <div className={styles.note}>{msg}</div>}
+    </div>
+  );
+}
+
+// The one email this section sends: their code, in the warm look, to someone
+// who said yes. She sees the finished email first, then presses Send.
+function SendCode({ lead, onSent }) {
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState(lead.code_sent_to || lead.email || '');
+  const [text, setText] = useState(() => partnerCodeNote(lead.kind));
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  // Editing either box throws the preview away, so what she sends is always
+  // the email she just looked at.
+  const edit = (set) => (e) => {
+    set(e.target.value);
+    setPreview(null);
+    setMsg('');
+  };
+
+  async function run(send) {
+    setBusy(true);
+    setMsg('');
+    try {
+      const out = await post({ action: 'code_email', id: lead.id, to, note: text, send, again: !!lead.code_sent_at });
+      if (!send) setPreview(out);
+      else {
+        onSent({ code_sent_at: out.sent_at, code_sent_to: out.to });
+        setOpen(false);
+        setPreview(null);
+        if (out.warning) setMsg(out.warning);
+      }
+    } catch (e) {
+      setMsg(e.message === 'already-sent' ? `Their code already went out on ${fmt(e.sentAt)}. Reload the page to send it again.` : e.message);
+    }
+    setBusy(false);
+  }
+
+  if (!open) {
+    return (
+      <div className={styles.actions}>
+        {lead.code_sent_at ? (
+          <>
+            <span className={styles.done}>Code emailed {fmt(lead.code_sent_at)}</span>
+            <button type="button" className={styles.ghostSmall} onClick={() => setOpen(true)}>Send again</button>
+          </>
+        ) : (
+          <button type="button" className={styles.send} onClick={() => setOpen(true)}>Send their code</button>
+        )}
+        {msg && <span className={styles.note}>{msg}</span>}
+      </div>
+    );
+  }
+  return (
+    <div className={styles.codeEmail}>
+      <label className={styles.label} htmlFor={`ct-${lead.id}`}>Send to</label>
+      <input id={`ct-${lead.id}`} className={styles.input} type="email" value={to} onChange={edit(setTo)} placeholder="The address they replied from" />
+      <label className={styles.label} htmlFor={`cn-${lead.id}`}>Your opening lines</label>
+      <textarea id={`cn-${lead.id}`} className={styles.textarea} rows={5} value={text} onChange={edit(setText)} />
+      <div className={styles.hint}>
+        The rest is filled in: their code, the price, the steps for a family and a message they can copy. It comes from
+        info@recruitgrid.app and replies come to you.
+      </div>
+      {preview && (
+        <>
+          <div className={styles.label}>Subject: <span className={styles.codeSubject}>{preview.subject}</span></div>
+          {/* sandbox="" : a picture of the email, so its links do nothing here. */}
+          <iframe className={styles.codePreview} title={`The email to ${lead.name}`} sandbox="" srcDoc={preview.html} />
+        </>
+      )}
+      <div className={styles.actions}>
+        {preview ? (
+          <button type="button" className={styles.send} disabled={busy} onClick={() => run(true)}>{busy ? 'Sending…' : `Yes, send to ${preview.to}`}</button>
+        ) : (
+          <button type="button" className={styles.send} disabled={busy} onClick={() => run(false)}>{busy ? 'One moment…' : 'See the email'}</button>
+        )}
+        <button type="button" className={styles.ghost} disabled={busy} onClick={() => { setOpen(false); setPreview(null); setMsg(''); }}>Cancel</button>
       </div>
       {msg && <div className={styles.note}>{msg}</div>}
     </div>
@@ -281,6 +432,8 @@ function Settings({ partners }) {
 
 export default function Partners({ partners }) {
   const [leads, setLeads] = useState(partners?.leads || []);
+  const [justSent, setJustSent] = useState([]); // ids marked sent since the page loaded
+  const [firstOpen] = useState(() => (partners?.leads || []).find((l) => l.status === 'new')?.id);
   const [finding, setFinding] = useState(false);
   const [findMsg, setFindMsg] = useState('');
 
@@ -299,6 +452,15 @@ export default function Partners({ partners }) {
     setLeads((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   }
 
+  function onSent(id, patch) {
+    setJustSent((ids) => [...ids, id]);
+    onChange(id, { ...patch, followUpOn: new Date(new Date(patch.sent_at).getTime() + partners.followUpDays * DAY).toISOString() });
+  }
+  function onUndone(id) {
+    setJustSent((ids) => ids.filter((x) => x !== id));
+    onChange(id, { status: 'new', sent_at: null });
+  }
+
   async function findNow() {
     setFinding(true);
     setFindMsg('Searching. This takes 2 to 4 minutes, so leave this page open.');
@@ -313,7 +475,10 @@ export default function Partners({ partners }) {
   }
 
   const fresh = leads.filter((l) => l.status === 'new');
-  const waiting = leads.filter((l) => l.status === 'sent');
+  // A note marked sent a moment ago keeps its place in the list, as a slim
+  // strip with Undo, instead of jumping down to "Waiting on a reply".
+  const toWrite = leads.filter((l) => l.status === 'new' || (l.status === 'sent' && justSent.includes(l.id)));
+  const waiting = leads.filter((l) => l.status === 'sent' && !justSent.includes(l.id));
   const yes = leads.filter((l) => l.status === 'yes');
   const run = partners.lastRun;
 
@@ -354,8 +519,10 @@ export default function Partners({ partners }) {
         </span>
       </div>
 
-      {fresh.map((l, i) => (
-        <LeadCard key={l.id} lead={l} startOpen={i === 0} onChange={onChange} />
+      {toWrite.map((l) => l.status === 'sent' ? (
+        <JustSent key={l.id} lead={l} onUndone={onUndone} />
+      ) : (
+        <LeadCard key={l.id} lead={l} startOpen={l.id === firstOpen} onChange={onChange} onSent={onSent} />
       ))}
 
       {waiting.length > 0 && (
@@ -374,7 +541,13 @@ export default function Partners({ partners }) {
                 <div>{l.name} <span className={styles.pSub}>· {KIND_ONE[l.kind]}, {l.city}</span></div>
                 <div>{l.promo_code ? <b>{l.promo_code}</b> : null}</div>
               </div>
-              {!l.promo_code && <MakeCode lead={l} onMade={(code) => onChange(l.id, { promo_code: code })} />}
+              {!l.promo_code ? (
+                <MakeCode lead={l} onMade={(code) => onChange(l.id, { promo_code: code })} />
+              ) : partners.codeEmailReady ? (
+                <SendCode lead={l} onSent={(patch) => onChange(l.id, patch)} />
+              ) : (
+                <div className={styles.pSub}>To email it from here, run supabase/96-partner-code-email.sql in the Supabase SQL editor.</div>
+              )}
             </div>
           ))}
         </div>
@@ -382,7 +555,9 @@ export default function Partners({ partners }) {
 
       <p className={styles.pFine}>
         Business contact details from a partner&apos;s own public website only. At most {partners.limit} new partners a week
-        and one follow-up {14} days later. Each note ends with your mailing address and a line to say no thanks.
+        and one follow-up {partners.followUpDays}{' '}
+        days later. Each note ends with your mailing address and a line to say no thanks. First notes
+        go from your own mail because our email service doesn&apos;t allow them.
       </p>
     </section>
   );

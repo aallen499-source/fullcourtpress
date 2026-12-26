@@ -80,6 +80,11 @@ export async function emailSamples() {
     'news-addresses': ann.addressesAnnouncementEmail({ firstName: 'Jordan', nextStep: '5 schools have an address waiting.', unsubscribeUrl: U }),
     'news-gift': ann.giftAnnouncementEmail({ firstName: 'Jordan', unsubscribeUrl: U }),
   };
+  // "Send their code" on /outreach, for a partner who said yes.
+  const partner = await load('partner-code');
+  for (const [kind, name, code] of [['club', 'Desert Storm Volleyball', 'STORM25'], ['photographer', 'Sideline Studio', 'SIDELINE25'], ['trainer', 'Apex Speed & Strength', 'APEX25']]) {
+    s[`partner-code-${kind}`] = partner.partnerCodeEmail({ name, kind, note: partner.partnerCodeNote(kind), code, off: 14, uses: 100 });
+  }
   // Plan ending / renewing notices and the Playbook download (added with the
   // Dec 23 2026 warm look; before that they lived inside their routes).
   const notices = await load('plan-notices').catch(() => null);
