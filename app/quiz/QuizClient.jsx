@@ -23,6 +23,24 @@ function optionsFor(q, thisYear) {
   return q.options;
 }
 
+// The site's slim black bar, with the question count where the links would be.
+// Nothing else to tap: the quiz is one question at a time on purpose.
+function TopBar({ count, progress }) {
+  return (
+    <>
+      <div className="site-nav quiz-top">
+        <Link href="/" className="site-nav-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/recruitgrid-mark.png" alt="" className="site-nav-mark" width="28" height="26" />
+          <span className="site-nav-word">Recruit<span>Grid</span></span>
+        </Link>
+        <span className="quiz-count">{count}</span>
+      </div>
+      <div className="quiz-bar"><span style={{ width: `${progress}%` }} /></div>
+    </>
+  );
+}
+
 export default function QuizClient() {
   // Read once: the clock is not something to call while rendering.
   const [thisYear] = useState(() => new Date().getFullYear());
@@ -30,6 +48,13 @@ export default function QuizClient() {
   const [answers, setAnswers] = useState({});
   const done = step >= QUESTIONS.length;
   const q = QUESTIONS[step];
+
+  // Every step starts at the top. The state list is long on a phone, and
+  // without this a tap near the bottom opened the result halfway down.
+  function go(to) {
+    setStep(to);
+    window.scrollTo(0, 0);
+  }
 
   function choose(value) {
     const next = { ...answers, [q.id]: value };
@@ -39,18 +64,15 @@ export default function QuizClient() {
         localStorage.setItem(KEY, JSON.stringify({ answers: next, profile: quizToProfile(next), lanes: quizLanes(next) }));
       } catch { /* private mode: the result still shows, it just won't prefill */ }
     }
-    setStep(step + 1);
+    go(step + 1);
   }
 
   if (!done) {
     const opts = optionsFor(q, thisYear);
     return (
-      <main className="quiz-page"><div className="quiz">
-        <div className="quiz-head">
-          <Link href="/" className="quiz-brand">Recruit<span>Grid</span></Link>
-          <span className="quiz-count">{String(step + 1).padStart(2, '0')} / {QUESTIONS.length}</span>
-        </div>
-        <div className="quiz-bar"><span style={{ width: `${(step / QUESTIONS.length) * 100}%` }} /></div>
+      <main className="quiz-page">
+        <TopBar count={`Question ${step + 1} of ${QUESTIONS.length}`} progress={(step / QUESTIONS.length) * 100} />
+        <div className="quiz">
         {step === 0 && (
           <>
             <p className="quiz-kicker">9 questions · 60 seconds · no account</p>
@@ -71,7 +93,7 @@ export default function QuizClient() {
           ))}
         </div>
         {step > 0 && (
-          <button type="button" className="quiz-back" onClick={() => setStep(step - 1)}>← Back</button>
+          <button type="button" className="quiz-back" onClick={() => go(step - 1)}>← Back</button>
         )}
         </div>
       </main>
@@ -80,11 +102,9 @@ export default function QuizClient() {
 
   const r = quizResult(answers);
   return (
-    <main className="quiz-page"><div className="quiz">
-      <div className="quiz-head">
-        <Link href="/" className="quiz-brand">Recruit<span>Grid</span></Link>
-        <span className="quiz-count">Your result</span>
-      </div>
+    <main className="quiz-page">
+      <TopBar count="Your result" progress={100} />
+      <div className="quiz">
       <h1 className="quiz-title">{r.headline}</h1>
       <p className="quiz-lead">{r.lead}</p>
 
@@ -118,7 +138,7 @@ export default function QuizClient() {
           <div className="quiz-cta-title">Start the list for free</div>
           <p>
             {phrase(
-              'RecruitGrid keeps {P} schools in these three lanes, links each one to its coaching staff, gives {S} the emails to send, and says when a coach opens {P} profile. These answers carry over, so setup takes about three minutes.',
+              'RecruitGrid keeps {P} schools in these three lanes, links each one to its coaching staff, gives {S} the emails to send and says when a coach opens {P} profile. These answers carry over, so setup takes about three minutes.',
               answers.who
             )}
           </p>
@@ -132,7 +152,7 @@ export default function QuizClient() {
         Want to read first? <Link href="/resources">The guides</Link> cover emailing coaches, contact rules, camps and
         NCAA core courses. Nothing you entered here left this device.
       </p>
-      <button type="button" className="quiz-back" onClick={() => { setAnswers({}); setStep(0); }}>← Start over</button>
+      <button type="button" className="quiz-back" onClick={() => { setAnswers({}); go(0); }}>← Start over</button>
       </div>
     </main>
   );

@@ -2861,90 +2861,51 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   margin-top: 2px;
 }
 
-/* The 60-second quiz (app/quiz). Dark, phone-first: it is usually opened from
-   a link in an Instagram bio. */
-/* The dark ground is the whole page — a 34rem column of it on a laptop read
-   as a phone screen pasted onto a white page. */
+/* The 60-second quiz (app/quiz). Phone-first: it is usually opened from a link
+   in an Instagram bio. Warm since Dec 26 2026, same palette and type as the
+   other public pages (see "Warm public pages" below). It has its own scope
+   because it keeps a focused bar (mark, name and the question count) instead
+   of the full SiteNav, whose <nav> is what turns the shared warm styles on. */
+body:has(> .quiz-page) {
+  --chalk: #faf7f1;
+  --background: #faf7f1;
+  --paper: #fffdf9;
+  --ink: #1b1a17;
+  --sub: #6f6a60;
+  --line: #e5dfd3;
+  --line-strong: #d8d0c0;
+  --gold-dim: #b8871f;
+  --gold-text: #8f6712;
+  --serif: 'Newsreader', 'Newsreader Fallback', Georgia, serif;
+}
+
+body:has(> .quiz-page) .site-footer {
+  border-top: 1px solid var(--line);
+}
+
 .quiz-page {
-  background: var(--turf);
-  color: var(--chalk);
+  color: var(--ink);
   flex: 1;
   width: 100%;
-  min-height: 100vh;
-  padding: 22px 20px 60px;
+}
+
+/* The same slim black bar as the rest of the site. */
+.quiz-top {
+  min-height: 60px;
+  padding: 10px 20px;
   box-sizing: border-box;
-}
-
-.quiz {
-  max-width: 40rem;
-  margin: 0 auto;
-}
-
-@media (min-width: 760px) {
-  .quiz-page {
-    padding: 40px 24px 80px;
-  }
-
-  .quiz-title {
-    font-size: 2.9rem;
-  }
-
-  .quiz-lead {
-    font-size: 1.0625rem;
-  }
-
-  .quiz-q {
-    font-size: 1.5rem;
-  }
-
-  .quiz-options.grid {
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  }
-
-  .quiz-option {
-    font-size: 1rem;
-  }
-
-  .quiz-lanes {
-    flex-direction: row;
-  }
-
-  .quiz-lanes .quiz-lane {
-    flex: 1;
-  }
-}
-
-.quiz-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.quiz-brand {
-  font-family: var(--font-display), sans-serif;
-  text-transform: uppercase;
-  font-size: 1.05rem;
-  color: var(--chalk);
-  text-decoration: none;
-}
-
-.quiz-brand span {
-  color: var(--gold);
+  flex-wrap: nowrap;
 }
 
 .quiz-count {
-  font-family: var(--font-mono-fcp), monospace;
-  font-size: 0.75rem;
-  color: #9b9ba2;
+  font-size: 0.875rem;
+  color: #d6d6d9;
+  white-space: nowrap;
 }
 
 .quiz-bar {
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  margin-bottom: 22px;
+  height: 4px;
+  background: var(--line);
   overflow: hidden;
 }
 
@@ -2955,32 +2916,40 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   transition: width 0.3s ease;
 }
 
+.quiz {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 28px 20px 56px;
+}
+
 .quiz-kicker {
-  font-family: var(--font-mono-fcp), monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--gold-text);
   margin: 0 0 8px;
 }
 
 .quiz-title {
-  font-family: var(--font-display), sans-serif;
+  font-family: var(--serif);
+  font-weight: 500;
   font-size: 2.1rem;
-  line-height: 1.05;
-  margin: 0 0 10px;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  margin: 0 0 12px;
 }
 
 .quiz-lead {
-  color: #b7b7be;
-  line-height: 1.55;
-  margin: 0 0 22px;
+  color: var(--sub);
+  line-height: 1.6;
+  margin: 0 0 26px;
 }
 
 .quiz-q {
-  font-size: 1.25rem;
-  line-height: 1.3;
-  margin: 22px 0 12px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  margin: 0 0 14px;
 }
 
 .quiz-options {
@@ -3002,138 +2971,203 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   text-align: left;
   padding: 14px 16px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--chalk);
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1rem;
   cursor: pointer;
 }
 
 .quiz-option:hover {
   border-color: var(--gold);
-  background: rgba(232, 178, 59, 0.1);
+  background: #fbf5e6;
+}
+
+.quiz-option:focus-visible,
+.quiz-back:focus-visible {
+  outline: 2px solid var(--gold-dim);
+  outline-offset: 2px;
 }
 
 .quiz-num {
   flex: none;
-  width: 1.55rem;
-  height: 1.55rem;
+  width: 1.65rem;
+  height: 1.65rem;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: #cfcfd5;
-  font-size: 0.75rem;
+  background: #fbf4e2;
+  color: var(--gold-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .quiz-back {
-  margin-top: 18px;
+  margin-top: 14px;
   background: none;
   border: 0;
-  padding: 0;
+  padding: 8px 0;
   font: inherit;
-  font-size: 0.8125rem;
-  color: #9b9ba2;
+  font-size: 0.875rem;
+  color: var(--sub);
   cursor: pointer;
 }
 
+.quiz-back:hover {
+  color: var(--ink);
+}
+
 .quiz-h2 {
-  font-family: var(--font-display), sans-serif;
-  text-transform: uppercase;
-  font-size: 1rem;
-  letter-spacing: 0.4px;
-  color: var(--gold);
-  margin: 26px 0 10px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 1.55rem;
+  line-height: 1.2;
+  margin: 34px 0 12px;
 }
 
 .quiz-lanes {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .quiz-lane {
-  border-left: 3px solid var(--gold);
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
-  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+/* The lane color comes from .tier-dream / .tier-target / .tier-safety, the same
+   three the roster uses; gold needs the darker shade to read on paper. */
+.quiz-lane.tier-dream {
+  color: var(--gold-text);
 }
 
 .quiz-lane-label {
-  font-family: var(--font-mono-fcp), monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .quiz-lane-text {
+  color: var(--ink);
   font-size: 1rem;
+  line-height: 1.4;
   margin-top: 2px;
 }
 
 .quiz-steps {
+  list-style: decimal;
   margin: 0;
-  padding-left: 1.2rem;
+  padding-left: 1.3rem;
   line-height: 1.6;
 }
 
 .quiz-steps li {
   margin-bottom: 10px;
+  padding-left: 4px;
+}
+
+.quiz-steps li::marker {
+  color: var(--gold-text);
+  font-weight: 600;
 }
 
 .quiz-notes {
-  margin: 16px 0 0;
-  padding-left: 1.2rem;
-  color: #b7b7be;
-  font-size: 0.875rem;
-  line-height: 1.55;
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 14px 18px;
+  background: #fbf4e2;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
-.quiz-notes li {
-  margin-bottom: 8px;
+.quiz-notes li + li {
+  margin-top: 10px;
 }
 
 .quiz-note {
-  color: #9b9ba2;
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  margin-top: 14px;
+  color: var(--sub);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin: 16px 0 0;
 }
 
 .quiz-note a {
-  color: var(--gold);
+  color: var(--gold-text);
+  text-decoration: underline;
 }
 
 .quiz-cta {
-  margin-top: 26px;
-  padding: 16px;
-  border: 1px solid rgba(232, 178, 59, 0.4);
-  border-radius: 10px;
-  background: rgba(232, 178, 59, 0.08);
+  margin-top: 30px;
+  padding: 22px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--paper);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .quiz-cta-title {
-  font-weight: 700;
-  font-size: 1.05rem;
-  margin-bottom: 4px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 1.4rem;
+  line-height: 1.2;
+  margin-bottom: 6px;
 }
 
 .quiz-cta p {
   margin: 0;
-  color: #cfcfd5;
-  font-size: 0.875rem;
-  line-height: 1.55;
+  color: var(--sub);
+  font-size: 0.9375rem;
+  line-height: 1.6;
 }
 
 .quiz-cta .btn {
   align-self: flex-start;
   text-decoration: none;
+  font-size: 1rem;
+  padding: 13px 20px;
+  border-radius: 9px;
+}
+
+/* After the base rules, or these wouldn't win. */
+@media (min-width: 760px) {
+  .quiz-top {
+    padding: 10px 32px;
+  }
+
+  .quiz {
+    padding: 48px 24px 80px;
+  }
+
+  .quiz-title {
+    font-size: 2.75rem;
+  }
+
+  .quiz-lead {
+    font-size: 1.0625rem;
+  }
+
+  .quiz-q {
+    font-size: 1.75rem;
+  }
+
+  .quiz-options.grid {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+
+  .quiz-lanes {
+    flex-direction: row;
+  }
+
+  .quiz-lane {
+    flex: 1;
+  }
 }
 
 /* The quiz's lane suggestion, repeated on the setup step where schools go in. */
