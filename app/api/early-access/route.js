@@ -3,12 +3,13 @@
 
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
-import { earlyAccess, ownerEmails, COACH_LINE_FOR_ALL, COACH_SEND_FOR_ALL } from '@/lib/early-access';
+import { earlyAccess, ownerEmails, COACH_LINE_FOR_ALL, COACH_SEND_FOR_ALL, COACH_SEND_ON } from '@/lib/early-access';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  if (COACH_LINE_FOR_ALL && COACH_SEND_FOR_ALL) return Response.json({ coachLine: true, coachSend: true });
+  // Nothing to look up when each feature is on, or off, for everyone.
+  if (COACH_LINE_FOR_ALL && (COACH_SEND_FOR_ALL || !COACH_SEND_ON)) return Response.json({ coachLine: true, coachSend: COACH_SEND_ON });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return Response.json({ coachLine: false, coachSend: false });

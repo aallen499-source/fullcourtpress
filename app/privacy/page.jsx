@@ -12,7 +12,7 @@ export default function PrivacyPage() {
           to the current date on every page load, so the policy always claimed
           to have been updated today and there was no way to show when the terms
           actually changed. Bump this by hand when the text below changes. */}
-      <p className="muted small" style={{ marginBottom: '1.5rem' }}>Last updated: December 8, 2026</p>
+      <p className="muted small" style={{ marginBottom: '1.5rem' }}>Last updated: December 26, 2026</p>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', fontSize: '0.9375rem', lineHeight: 1.6 }}>
         <p>
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
           <ul style={{ marginTop: '0.5rem', paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
             <li><b>Supabase:</b> hosts our database, file storage, and handles sign-in</li>
             <li><b>Vercel:</b> hosts the website itself</li>
-            <li><b>Resend:</b> sends the sign-in link emails, and the emails you send to coaches when you press Send in RecruitGrid. Those go out under your name from a RecruitGrid address, to the coach&apos;s address on your roster, with replies going to your own email and a copy to you (and to a parent, if you choose)</li>
+            <li><b>Resend:</b> sends the sign-in emails and the other emails you get from us, and the emails you send to coaches when you press Send in RecruitGrid. Those go out under your name from a RecruitGrid address, to the coach&apos;s address on your roster, with replies going to your own email and a copy to you (and to a parent, if you choose). When you press Open in Gmail or Mail app instead, the email goes out from your own address and doesn&apos;t pass through Resend</li>
             <li><b>Stripe:</b> processes payments for paid plans; we never see or store your card details ourselves</li>
             <li><b>Anthropic:</b> its AI model, Claude, helps us draft personal notes with advice about your list of schools, and our answers when you write back to us. It sees your first name, sport, class year, home state, position, height, weight, GPA, intended major, the schools on your list and what you&apos;ve done on RecruitGrid lately, like schools added and coaches emailed. When it helps answer an email you sent us, it also sees that email, with email addresses, phone numbers, links and your last name taken out first. When you press &ldquo;Help me write it&rdquo; while writing to a coach, it sees what you type there (with email addresses, phone numbers and links taken out), your sport, position, class year, home state and intended major, that school&apos;s name, level and state, and whether you&apos;ve emailed the school, filled out its questionnaire, saved its camp or added new film. We don&apos;t store what you type there or the lines it suggests. We never give it your email address, phone number or last name, and Anthropic doesn&apos;t train its models on any of it</li>
           </ul>

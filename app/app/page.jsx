@@ -38,6 +38,7 @@ import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender,
 import { schoolKeys } from '@/lib/coach-finder';
 import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom, questionnaireSent } from '@/lib/landing-school';
 import { touchForSignup } from '@/lib/first-touch';
+import { mailDevice, gmailLink, mailtoLink } from '@/lib/open-email';
 import XReplies from './XReplies';
 import ReferencesEditor from './ReferencesEditor';
 import FinderRow from './FinderRow';
@@ -490,6 +491,9 @@ export default function AppHome() {
   const [siteSends, setSiteSends] = useState([]);
   // Early features this account sees (lib/early-access.js, /api/early-access).
   const [early, setEarly] = useState({ coachLine: false, coachSend: false });
+  // The coach email last opened in the athlete's own mail, with how to put it
+  // back (see openInMail).
+  const [openedMail, setOpenedMail] = useState(null);
   const sendSeq = useRef(0);
   const [copyParent, setCopyParent] = useState(true);
 
@@ -1410,34 +1414,103 @@ export default function AppHome() {
     setComposeBody(fillMergeTags(t.body, composeCoach, profileForTags(composeCoach)));
   }
 
-  function sendCompose() {
-    const to = composeCoach?.email;
-    if (!to) {
-      alert("This coach doesn't have an email on file yet. Add one from the roster, or use Copy Text to paste it in manually.");
-      return;
-    }
-    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(composeSubject)}&body=${encodeURIComponent(composeBody)}`;
-    if (composeCoach?.id) logEmailSent(composeCoach.id);
-    setComposeOpen(false);
+  // ---- Opening a coach email in the athlete's own mail (lib/open-email.js).
+  // It marks the coach emailed as it opens, because the site can't see what
+  // happens in Gmail. The bar at the bottom offers an Undo for the times the
+  // app didn't open or the email wasn't sent: it puts back both the email and
+  // the coach's place on the roster.
+  const thisDevice = () =>
+    mailDevice({ userAgent: navigator.userAgent, platform: navigator.platform, maxTouchPoints: navigator.maxTouchPoints });
+
+  function openInMail(via, item) {
+    siteSends.filter((x) => x.status === 'waiting').forEach((x) => doSiteSend(x));
+    const c = coaches.find((x) => x.id === item.coachId);
+    const mail = { to: item.to, cc: parentCopyTo && copyParent ? parentCopyTo : '', subject: item.subject, body: item.body };
+    const gmail = via === 'gmail' ? gmailLink(mail, thisDevice()) : '';
+    if (gmail.startsWith('https:')) window.open(gmail, '_blank', 'noopener');
+    else window.location.assign(gmail || mailtoLink(mail));
+    if (!c) return;
+    setOpenedMail({
+      ...item,
+      app: gmail ? 'Gmail' : 'your mail app',
+      coachLabel: coachLabelFor(c),
+      before: { last_emailed_at: c.last_emailed_at || null, status: c.status, status_changed_at: c.status_changed_at || null },
+    });
+    logEmailSent(c.id);
   }
 
-  // "Send" obeys the Mac/PC default mail app (often Apple Mail), which isn't
-  // where most families actually send from. This opens Gmail's web compose,
-  // prefilled, regardless of the OS default — a new tab so their draft can't
-  // eat the RecruitGrid page.
-  function sendComposeGmail() {
+  // The line that says what was just opened. Inside Write to your coaches it
+  // sits at the top of the pop-up, so it never covers the buttons on a phone.
+  const openedMailRow = (dismiss) =>
+    openedMail && (
+      <div className="site-send-row opened" role="status">
+        <span>
+          ✓ Opened for {openedMail.coachLabel}. Press Send in {openedMail.app}.
+        </span>
+        <button type="button" onClick={undoOpenedMail}>Didn’t send? Undo</button>
+        {dismiss && <button type="button" className="x" aria-label="Dismiss" onClick={() => setOpenedMail(null)}>×</button>}
+      </div>
+    );
+
+  // What happens next, under the buttons. Phones open an app, computers a tab.
+  function mailNote() {
+    const device = thisDevice();
+    const opens = {
+      computer: 'Gmail opens in a new tab with the email filled in.',
+      iphone: 'The Gmail app opens with the email filled in. No Gmail app on this phone? Use Mail app.',
+      android: 'Your email app opens with the email filled in.',
+    }[device];
+    return (
+      <div className="site-send-note">
+        {opens} Check it’s from {replyEmail || 'your own email'}, then press Send there.
+        {early.coachSend && ' Or press Send here, and it goes out from RecruitGrid under your name with a copy to you.'}
+      </div>
+    );
+  }
+
+  // Only a parent address that was confirmed for the weekly parent update.
+  const parentCopyTo =
+    profile?.parent_confirmed_email && profile.parent_confirmed_email === profile.parent_email ? profile.parent_confirmed_email : '';
+  const parentCopyBox = parentCopyTo && (
+    <label className="site-send-parent">
+      <input type="checkbox" checked={copyParent} onChange={(e) => setCopyParent(e.target.checked)} />
+      Send a copy to my parent ({parentCopyTo})
+    </label>
+  );
+
+  // An address that bounced once will bounce again (supabase/88).
+  const bouncedOk = (c) =>
+    !c?.email_bounced_at || window.confirm(`Your last email to ${c.email} bounced, so that address probably no longer works. Open it anyway?`);
+
+  async function undoOpenedMail() {
+    const item = openedMail;
+    if (!item) return;
+    setOpenedMail(null);
+    putEmailBack(item);
+    const previous = coaches;
+    // If the status was changed by hand since, leave that alone.
+    const now = coaches.find((c) => c.id === item.coachId);
+    const marked = item.before.status === 'not_contacted' || item.before.status === 'followup' ? 'contacted' : item.before.status;
+    const back = now && now.status !== marked ? { last_emailed_at: item.before.last_emailed_at } : item.before;
+    setCoaches((cs) => cs.map((c) => (c.id === item.coachId ? { ...c, ...back } : c)));
+    const { error } = await supabase.from('coaches').update(back).eq('id', item.coachId);
+    if (error) {
+      setCoaches(previous);
+      alert("Couldn't undo it on your roster: " + error.message);
+    }
+  }
+
+  function sendCompose(via) {
     const to = composeCoach?.email;
     if (!to) {
       alert("This coach doesn't have an email on file yet. Add one from the roster, or use Copy Text to paste it in manually.");
       return;
     }
-    const url =
-      'https://mail.google.com/mail/?view=cm&fs=1' +
-      `&to=${encodeURIComponent(to)}` +
-      `&su=${encodeURIComponent(composeSubject)}` +
-      `&body=${encodeURIComponent(composeBody)}`;
-    window.open(url, '_blank', 'noopener');
-    if (composeCoach?.id) logEmailSent(composeCoach.id);
+    if (BRACKET_LEFT.test(composeBody) && !window.confirm('There’s still a note in [brackets] in this email. It’s meant for you to fill in or delete. Open it anyway?')) {
+      return;
+    }
+    if (!bouncedOk(composeCoach)) return;
+    openInMail(via, { source: 'compose', coachId: composeCoach.id, to, subject: composeSubject, body: composeBody });
     setComposeOpen(false);
   }
 
@@ -1592,20 +1665,11 @@ export default function AppHome() {
     const c = coaches.find((x) => x.id === batch.queue[batch.index]);
     if (!c?.email) return advanceBatch('skipped');
     const body = batchBodyShown;
-    if (/\[[^\]\n]{12,}\]/.test(body) && !window.confirm('There’s still a note in [brackets] in this email. It’s meant for you to fill in or delete. Open it anyway?')) {
+    if (BRACKET_LEFT.test(body) && !window.confirm('There’s still a note in [brackets] in this email. It’s meant for you to fill in or delete. Open it anyway?')) {
       return;
     }
-    if (via === 'gmail') {
-      const url =
-        'https://mail.google.com/mail/?view=cm&fs=1' +
-        `&to=${encodeURIComponent(c.email)}` +
-        `&su=${encodeURIComponent(batchSubject)}` +
-        `&body=${encodeURIComponent(body)}`;
-      window.open(url, '_blank', 'noopener');
-    } else {
-      window.location.assign(`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(batchSubject)}&body=${encodeURIComponent(body)}`);
-    }
-    logEmailSent(c.id);
+    if (!bouncedOk(c)) return;
+    openInMail(via, { source: 'batch', coachId: c.id, to: c.email, subject: batchSubject, body, base: batchBase, line: batchLine, batchSnapshot: batch });
     advanceBatch('sent');
   }
 
@@ -1615,12 +1679,12 @@ export default function AppHome() {
   // once. The server marks the roster; here only the screen is updated.
   const SEND_UNDO_SECONDS = 5;
   const BRACKET_LEFT = /\[[^\]\n]{12,}\]/;
-  const parentCopyTo =
-    profile?.parent_confirmed_email && profile.parent_confirmed_email === profile.parent_email ? profile.parent_confirmed_email : '';
   const replyEmail = (infoForm.email || user?.email || '').trim();
   const coachLabelFor = (c) => (c?.name && c.name !== 'Coaching Staff' ? `${c.name} at ${c.school}` : c?.school || 'the coach');
 
   function queueSiteSend(item) {
+    // Only the latest email has an Undo.
+    setOpenedMail(null);
     // One waits at a time: a new Send sends the one before it right away.
     siteSends.filter((x) => x.status === 'waiting').forEach((x) => doSiteSend(x));
     // Unique across reloads too: it doubles as Resend's idempotency key.
@@ -1679,6 +1743,10 @@ export default function AppHome() {
   // Undo: the email goes back where it was, exactly as written.
   function undoSiteSend(item) {
     setSiteSends((list) => list.filter((x) => x.key !== item.key));
+    putEmailBack(item);
+  }
+
+  function putEmailBack(item) {
     if (item.source === 'batch' && item.batchSnapshot) {
       setBatch({ ...item.batchSnapshot, step: 'write' });
       setBatchSubject(item.subject);
@@ -1699,13 +1767,7 @@ export default function AppHome() {
   function sendFailedViaGmail(item) {
     const c = coaches.find((x) => x.id === item.coachId);
     if (!c?.email) return;
-    window.open(
-      'https://mail.google.com/mail/?view=cm&fs=1' +
-        `&to=${encodeURIComponent(c.email)}&su=${encodeURIComponent(item.subject)}&body=${encodeURIComponent(item.body)}`,
-      '_blank',
-      'noopener'
-    );
-    logEmailSent(c.id);
+    openInMail('gmail', { ...item, to: c.email });
     setSiteSends((list) => list.filter((x) => x.key !== item.key));
     setBatch((b) => (b && b.results?.[item.coachId] === 'failed' ? { ...b, results: { ...b.results, [item.coachId]: 'sent' } } : b));
   }
@@ -6884,50 +6946,38 @@ export default function AppHome() {
               </label>
               <textarea style={{ minHeight: 160 }} value={composeBody} onChange={(e) => setComposeBody(e.target.value)} />
             </div>
-            <div className="modal-actions">
+            {parentCopyBox}
+            <div className="modal-actions mail-actions">
               <button type="button" className="btn ghost" onClick={() => setComposeOpen(false)}>
                 Cancel
               </button>
               <button type="button" className="btn ghost" onClick={copyCompose}>
                 Copy Text
               </button>
-              <button type="button" className="btn ghost" onClick={sendCompose}>
-                Mail app
-              </button>
-              {early.coachSend ? (
-                <>
-                  <button type="button" className="btn ghost" onClick={sendComposeGmail}>
-                    Gmail
-                  </button>
-                  <button type="button" className="btn gold" onClick={sendComposeFromSite}>
-                    Send
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="btn gold" onClick={sendComposeGmail}>
-                  Open in Gmail
+              {thisDevice() !== 'android' && (
+                <button type="button" className="btn ghost" onClick={() => sendCompose('mail')}>
+                  Mail app
                 </button>
               )}
+              {early.coachSend && (
+                <button type="button" className="btn ghost" onClick={sendComposeFromSite}>
+                  Send
+                </button>
+              )}
+              <button type="button" className="btn gold" onClick={() => sendCompose('gmail')}>
+                {thisDevice() === 'android' ? 'Open in my email app' : 'Open in Gmail'}
+              </button>
             </div>
-            {early.coachSend && (
-              <>
-                {parentCopyTo && (
-                  <label className="site-send-parent" style={{ justifyContent: 'flex-end' }}>
-                    <input type="checkbox" checked={copyParent} onChange={(e) => setCopyParent(e.target.checked)} />
-                    Send a copy to my parent ({parentCopyTo})
-                  </label>
-                )}
-                <div className="site-send-note">
-                  Send goes out from RecruitGrid under your name. When the coach replies, it comes to {replyEmail || 'your email'}, and you get a copy.
-                </div>
-              </>
-            )}
+            {mailNote()}
           </div>
         </div>
       )}
 
-      {siteSends.length > 0 && (
+      {/* Hidden while another email is being written: on a phone it would sit
+          over the buttons. */}
+      {(siteSends.length > 0 || (openedMail && !batch && !composeOpen)) && (
         <div className="site-send-bar" role="status" aria-live="polite">
+          {!batch && !composeOpen && openedMailRow(true)}
           {siteSends.map((x) => (
             <div key={x.key} className={`site-send-row ${x.status}`}>
               <span>
@@ -7099,6 +7149,7 @@ export default function AppHome() {
             <div className="modal-overlay">
               <div className="modal batch-modal" onClick={(e) => e.stopPropagation()}>
                 <button type="button" className="modal-x" aria-label="Close" onClick={close}>×</button>
+                {openedMail && <div className="opened-top">{openedMailRow(false)}</div>}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, paddingRight: 30 }}>
                   <h3 style={{ margin: 0 }}>
                     {c.name && c.name !== 'Coaching Staff' ? `${c.name} · ` : ''}{c.school}
@@ -7107,7 +7158,7 @@ export default function AppHome() {
                 </div>
                 <div className="batch-progress">
                   {batch.queue.map((id, i) => (
-                    <span key={id} className={i < batch.index ? (batch.results[id] === 'sent' ? 'done' : 'skip') : i === batch.index ? 'now' : ''} />
+                    <span key={id} className={i < batch.index ? (['sent', 'sent-site'].includes(batch.results[id]) ? 'done' : 'skip') : i === batch.index ? 'now' : ''} />
                   ))}
                 </div>
                 <div className="batch-chips">
@@ -7198,33 +7249,25 @@ export default function AppHome() {
                     onChange={(e) => { setBatchBody(e.target.value); setBatchBodyEdited(true); }}
                   />
                 </div>
-                {early.coachSend && parentCopyTo && (
-                  <label className="site-send-parent">
-                    <input type="checkbox" checked={copyParent} onChange={(e) => setCopyParent(e.target.checked)} />
-                    Send a copy to my parent ({parentCopyTo})
-                  </label>
-                )}
-                <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
+                {parentCopyBox}
+                <div className="modal-actions mail-actions">
                   <button type="button" className="btn ghost" onClick={() => advanceBatch('skipped')}>Skip</button>
-                  <button type="button" className="btn ghost" onClick={() => sendBatch('mail')}>Mail app</button>
-                  {early.coachSend ? (
-                    <>
-                      <button type="button" className="btn ghost" onClick={() => sendBatch('gmail')}>Gmail</button>
-                      <button type="button" className="btn gold" onClick={sendBatchFromSite}>
-                        {noLine ? 'Send without a personal line →' : `Send · ${batch.index + 1 < batch.queue.length ? 'next →' : 'finish'}`}
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="btn gold" onClick={() => sendBatch('gmail')}>
-                      {noLine ? 'Open in Gmail without a personal line →' : `Open in Gmail · ${batch.index + 1 < batch.queue.length ? 'next →' : 'finish'}`}
+                  {thisDevice() !== 'android' && (
+                    <button type="button" className="btn ghost" onClick={() => sendBatch('mail')}>Mail app</button>
+                  )}
+                  {early.coachSend && (
+                    <button type="button" className="btn ghost" onClick={sendBatchFromSite}>
+                      {noLine ? 'Send without a line' : 'Send'}
                     </button>
                   )}
+                  <button type="button" className="btn gold" onClick={() => sendBatch('gmail')}>
+                    {(() => {
+                      const open = thisDevice() === 'android' ? 'Open in my email app' : 'Open in Gmail';
+                      return noLine ? `${open} without a personal line →` : `${open} · ${batch.index + 1 < batch.queue.length ? 'next →' : 'finish'}`;
+                    })()}
+                  </button>
                 </div>
-                {early.coachSend && (
-                  <div className="site-send-note">
-                    Send goes out from RecruitGrid under your name. When the coach replies, it comes to {replyEmail || 'your email'}, and you get a copy.
-                  </div>
-                )}
+                {mailNote()}
               </div>
             </div>
           );
@@ -7232,7 +7275,12 @@ export default function AppHome() {
 
         // done
         const sent = batch.queue.filter((id) => batch.results[id] === 'sent' || batch.results[id] === 'sent-site');
-        const allFromSite = sent.length > 0 && sent.every((id) => batch.results[id] === 'sent-site');
+        const fromSite = sent.filter((id) => batch.results[id] === 'sent-site').length;
+        const howSent = !fromSite
+          ? 'Each one opened in your email for you to send.'
+          : fromSite === sent.length
+            ? 'They went out from RecruitGrid.'
+            : `${fromSite} went out from RecruitGrid. The rest opened in your email for you to send.`;
         const failed = batch.queue.filter((id) => batch.results[id] === 'failed');
         const skipped = batch.queue.filter((id) => batch.results[id] === 'skipped');
         const notReached = batch.queue.filter((id) => !batch.results[id]);
@@ -7244,13 +7292,14 @@ export default function AppHome() {
           <div className="modal-overlay" onClick={close}>
             <div className="modal batch-modal" onClick={(e) => e.stopPropagation()}>
               <button type="button" className="modal-x" aria-label="Close" onClick={close}>×</button>
+              {openedMail && <div className="opened-top">{openedMailRow(false)}</div>}
               <h3>{sent.length ? 'Nice work.' : 'No emails this time.'}</h3>
               <div className="batch-done-num">
                 {sent.length} <span>email{sent.length === 1 ? '' : 's'} written</span>
               </div>
               <div className="hint">
                 {sent.length
-                  ? `${allFromSite ? 'They went out from RecruitGrid.' : 'Each one opened in your email for you to send.'} They’re marked on your roster, and you’ll see 👀 when a coach opens your profile.`
+                  ? `${howSent} They’re marked on your roster, and you’ll see 👀 when a coach opens your profile.`
                   : 'Skipped coaches stay on your list for next time.'}
               </div>
               <div className="batch-list" style={{ marginTop: 8 }}>

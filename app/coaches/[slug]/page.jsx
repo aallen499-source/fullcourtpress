@@ -166,9 +166,9 @@ export default async function CoachFinderPage({ params }) {
         <div className="guide-cta-title">Write to the coaches in RecruitGrid</div>
         <p>
           Add {school.school} to your list and write the email there. Help me write it drafts your
-          why-this-school line from your own words, and Send from RecruitGrid sends it in your name, with
-          replies coming to your own inbox. It reminds you when to follow up and tells you when a coach
-          opens your profile. Free to start.
+          why-this-school line from your own words, then the email opens in Gmail or your mail app, filled in
+          and ready to send from your own address. RecruitGrid reminds you when to follow up and tells you when a
+          coach opens your profile. Free to start.
         </p>
       </div>
       <Link className="btn gold" href="/app" style={{ textDecoration: 'none' }}>Start free →</Link>

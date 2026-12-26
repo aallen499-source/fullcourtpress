@@ -1876,6 +1876,60 @@ a.menu-item { text-decoration: none; box-sizing: border-box; }
   color: #e8b33c;
 }
 
+/* What was just opened in the athlete's own mail, with its Undo
+   (lib/open-email.js). */
+.site-send-row.opened span {
+  flex: 1;
+}
+
+.site-send-row.opened button {
+  border-color: #e8b33c;
+  color: #e8b33c;
+}
+
+.site-send-row.opened button.x {
+  border: 0;
+  padding: 2px 4px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.opened-top {
+  margin: 0 30px 14px 0;
+}
+
+.mail-actions {
+  flex-wrap: wrap;
+}
+
+.mail-actions .btn {
+  white-space: nowrap;
+}
+
+/* Phones: the strip stacks, and the main button gets its own full line. */
+@media (max-width: 560px) {
+  .opened-top .site-send-row.opened {
+    flex-wrap: wrap;
+  }
+
+  .opened-top .site-send-row.opened span {
+    flex: 1 1 100%;
+  }
+
+  .mail-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .mail-actions .btn.gold {
+    flex: 1 1 100%;
+  }
+
+  .site-send-note {
+    text-align: left;
+  }
+}
+
 /* "Help me write it" under the personal line (lib/coach-line.js). */
 .line-help-open {
   margin-top: 8px;

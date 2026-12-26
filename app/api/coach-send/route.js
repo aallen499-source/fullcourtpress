@@ -9,7 +9,7 @@
 import { createClient } from '@/lib/supabase-server';
 import { createAdminClient } from '@/lib/supabase-admin';
 import { earlyAccess, ownerEmails } from '@/lib/early-access';
-import { coachAddresses, checkDraft, sendPayload, sendErrorFor, validEmail, SEND_DAILY, SEND_REPEAT_MINUTES, ATHLETE_MAIL_DOMAIN } from '@/lib/coach-send';
+import { coachAddresses, checkDraft, readBrake, sendPayload, sendErrorFor, validEmail, SEND_DAILY, SEND_REPEAT_MINUTES, ATHLETE_MAIL_DOMAIN } from '@/lib/coach-send';
 
 export const maxDuration = 30;
 export const dynamic = 'force-dynamic';
@@ -30,7 +30,10 @@ export async function POST(request) {
     admin.from('coaches').select('id, user_id, email, status, email_bounced_at').eq('id', coachId).eq('user_id', user.id).maybeSingle(),
   ]);
   if (!profile || !coach) return Response.json({ error: 'That coach isn’t on your roster.' }, { status: 404 });
-  if (!earlyAccess(profile, await ownerEmails(admin)).coachSend) return Response.json({ error: 'Not available yet.' }, { status: 403 });
+  if (!earlyAccess(profile, await ownerEmails(admin)).coachSend) {
+    // The page's "didn't send" bar already offers Open in Gmail.
+    return Response.json({ error: 'Sending from RecruitGrid is off. Use Open in Gmail for this one.' }, { status: 403 });
+  }
 
   // Resend refuses an address that bounced once, so a second try only looks
   // like it sent (supabase/88). A new address clears this.
@@ -59,6 +62,15 @@ export async function POST(request) {
   if ((recent || []).some((r) => r.coach_id === coach.id && Date.parse(r.sent_at) > now - SEND_REPEAT_MINUTES * 60 * 1000)) {
     return Response.json({ error: 'You just sent this coach an email, so it wasn’t sent twice.' }, { status: 409 });
   }
+
+  let brake;
+  try {
+    brake = await readBrake(admin, now);
+  } catch (e) {
+    console.error(`[coach-send] brake unavailable: ${e.message}`);
+    return Response.json({ error: sendErrorFor(401).text }, { status: 503 });
+  }
+  if (brake) return Response.json({ error: 'Sending from RecruitGrid is paused for now. Use Open in Gmail for this one.' }, { status: 403 });
 
   const parent = copyParent && profile.parent_confirmed_email && profile.parent_confirmed_email === profile.parent_email ? profile.parent_confirmed_email : '';
   const payload = sendPayload({

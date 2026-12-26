@@ -1,7 +1,7 @@
 // Send from RecruitGrid: lib/coach-send.js. Added 2026-12-08.
 // No database and no real email.
 
-const { coachAddresses, senderFor, checkDraft, sendPayload, sendErrorFor, SEND_DAILY, ATHLETE_MAIL_DOMAIN } = await import('../lib/coach-send.js');
+const { coachAddresses, senderFor, checkDraft, sendPayload, sendErrorFor, sendBrake, readBrake, SPAM_NOTE, SEND_DAILY, ATHLETE_MAIL_DOMAIN } = await import('../lib/coach-send.js');
 const { earlyAccess, COACH_SEND_FOR_ALL } = await import('../lib/early-access.js');
 const { summarizeWeek, weekBounds, numbersForPage } = await import('../lib/weekly-read.js');
 
@@ -41,6 +41,18 @@ ok('a setup problem says so, without blaming the athlete', sendErrorFor(403, 'Th
 ok('a bad address points at the roster', /roster/.test(sendErrorFor(422).text));
 ok('20 a day', SEND_DAILY === 20);
 ok('Angela and her family first', earlyAccess({ is_owner: true }).coachSend && earlyAccess({ parent_email: 'a@x.com', parent_confirmed_email: 'a@x.com' }, ['a@x.com']).coachSend && earlyAccess({ is_owner: false }, ['a@x.com']).coachSend === COACH_SEND_FOR_ALL);
+
+console.log('coach send: the brake');
+const bounces = (n) => Array.from({ length: n }, () => ({ bounced_at: '2026-12-20T00:00:00Z', bounce_note: 'mailbox not found' }));
+ok('today (1 of 55 bounced) keeps sending', sendBrake({ total: 55, bad: bounces(1) }) === '');
+ok('nothing sent yet keeps sending', sendBrake({}) === '');
+ok('2 bounces out of 5 is too few to judge', sendBrake({ total: 5, bad: bounces(2) }) === '');
+ok('3 bounces out of 60 stops it', sendBrake({ total: 60, bad: bounces(3) }) === 'bounces');
+ok('3 bounces out of 100 does not', sendBrake({ total: 100, bad: bounces(3) }) === '');
+ok('one spam complaint stops it, whatever the volume', sendBrake({ total: 5000, bad: [{ bounced_at: null, bounce_note: SPAM_NOTE }] }) === 'complaint');
+const fakeAdmin = ({ count = 0, rows = [], error = null }) => ({ from: () => ({ select: (_, o) => ({ gte: () => (o?.head ? Promise.resolve({ count, error }) : { or: () => Promise.resolve({ data: rows, error }) }) }) }) });
+ok('read from the log', (await readBrake(fakeAdmin({ count: 60, rows: bounces(3) }))) === 'bounces' && (await readBrake(fakeAdmin({ count: 55, rows: bounces(1) }))) === '');
+ok('if the log can’t be read it throws, and nothing is sent', await readBrake(fakeAdmin({ error: { message: 'down' } })).then(() => false, () => true));
 
 console.log('coach send: the Monday read counts it');
 const bounds = weekBounds(Date.parse('2026-12-14T20:00:00Z'));

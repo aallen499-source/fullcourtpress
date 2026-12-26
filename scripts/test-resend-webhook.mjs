@@ -1,6 +1,6 @@
 // Resend webhook checks (lib/resend-webhook.js, 2026-12-11). Uses a made-up
 // secret, never the real one.
-const { verifyResendSignature, signResendPayload, isHardBounce, coachAddressBounced } = await import('../lib/resend-webhook.js');
+const { verifyResendSignature, signResendPayload, isHardBounce, isComplaint, coachAddressBounced } = await import('../lib/resend-webhook.js');
 
 let failures = 0;
 const ok = (label, cond, detail = '') => {
@@ -28,6 +28,7 @@ ok('a permanent bounce counts', isHardBounce({ type: 'email.bounced', data: { bo
 ok('a suppressed address counts', isHardBounce({ type: 'email.bounced', data: { bounce: { type: 'Permanent', subType: 'Suppressed' } } }));
 ok('a temporary bounce does not', !isHardBounce({ type: 'email.bounced', data: { bounce: { type: 'Temporary' } } }));
 ok('a delivery does not', !isHardBounce({ type: 'email.delivered', data: {} }));
+ok('a spam complaint is its own thing, not a bounce', isComplaint({ type: 'email.complained' }) && !isHardBounce({ type: 'email.complained', data: {} }) && !isComplaint({ type: 'email.bounced' }));
 
 console.log('resend webhook: whose address bounced');
 const coachEmail = 'isaiah.dillon@azwestern.edu';
