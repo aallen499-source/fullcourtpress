@@ -103,7 +103,9 @@ export default async function QuestionnaireIndex() {
       </section>
 
       {sports.map((sport) => (
-        <section key={sport} style={{ marginBottom: 26 }}>
+        // The id lets a link open at one sport, e.g. /questionnaires#basketball
+        // (printed on the tournament flyer's QR code, so don't rename it).
+        <section key={sport} id={slugify(sport)} style={{ marginBottom: 26, scrollMarginTop: 16 }}>
           <h2 style={{ fontFamily: 'var(--font-display)', textTransform: 'uppercase', fontSize: '1.1rem', marginBottom: 6 }}>
             {sport}
           </h2>
