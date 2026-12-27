@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { QUESTIONS, quizResult, quizToProfile, quizLanes, phrase } from '@/lib/quiz';
+import { QUESTIONS, quizResult, quizToProfile, quizLanes, gradeLabel, phrase } from '@/lib/quiz';
 import { STATE_NAMES } from '@/lib/questionnaire-directory';
 
 // Nine taps, then a result. Nothing is sent anywhere: the answers live in this
@@ -15,7 +15,7 @@ const KEY = 'rg-quiz';
 function optionsFor(q, thisYear) {
   if (q.options === 'gradYears') {
     const y = thisYear;
-    return Array.from({ length: 7 }, (_, i) => [String(y + i), String(y + i)]);
+    return Array.from({ length: 7 }, (_, i) => [String(y + i), String(y + i), gradeLabel(y + i)]);
   }
   if (q.options === 'states') {
     return Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([abbr, name]) => [abbr, name]);
@@ -85,10 +85,10 @@ export default function QuizClient() {
         )}
         <h2 className="quiz-q">{phrase(q.title, answers.who)}</h2>
         <div className={q.options === 'states' || q.options === 'gradYears' ? 'quiz-options grid' : 'quiz-options'}>
-          {opts.map(([value, label], i) => (
+          {opts.map(([value, label, hint], i) => (
             <button key={value} type="button" className="quiz-option" onClick={() => choose(value)}>
               {q.options === 'states' || q.options === 'gradYears' ? null : <span className="quiz-num">{i + 1}</span>}
-              {label}
+              {hint ? <span>{label}<small className="quiz-hint">{hint}</small></span> : label}
             </button>
           ))}
         </div>
@@ -124,7 +124,7 @@ export default function QuizClient() {
 
       <h2 className="quiz-h2">Do these next</h2>
       <ol className="quiz-steps">
-        {r.steps.map((s) => <li key={s}>{s}</li>)}
+        {r.steps.map((s) => <li key={s.title}><b>{s.title}</b>{s.text}</li>)}
       </ol>
 
       {r.notes.length > 0 && (
