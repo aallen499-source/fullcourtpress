@@ -4176,8 +4176,22 @@ body:has([class*="__coachView"]) {
 .fq-ask b { font-size: 0.95rem; }
 .fq-sent { border-color: #b9d3bf; background: #f6faf6; }
 .fq-sent .fq-k { color: #3f7a4e; }
+/* Who to write to, opened from the Today list (app/app/FirstCoach.jsx). */
+.today-item.open { flex-wrap: wrap; }
+.fc { width: 100%; box-sizing: border-box; border: 1px solid var(--gold); border-radius: 10px; background: #fffaf0; padding: 16px 18px; margin: 2px 0 6px; }
+.fc-top { display: flex; justify-content: space-between; gap: 12px; font-size: 0.8125rem; color: #8f6712; margin-bottom: 6px; }
+.fc-top b { font-weight: 600; }
+.fc-top span { color: var(--sub); white-space: nowrap; }
+.fc-name { font-family: var(--serif, Georgia, serif); font-size: 1.3rem; line-height: 1.25; color: var(--ink); }
+.fc p { margin: 2px 0 0; line-height: 1.5; color: var(--sub); max-width: 62ch; }
+.fc .fc-src { font-size: 0.8125rem; margin-top: 8px; }
+.fc p a { color: inherit; }
+.fc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 14px; }
+.fc .error { margin-top: 10px; font-size: 0.8125rem; }
 @media (max-width: 560px) {
   .fq { padding: 16px; }
   .fq .btn.gold { width: 100%; }
+  .fc-row .btn.gold { flex: 1 1 100%; }
+  .fc-row .btn.gold + .btn.gold, .fc-row .btn.gold:has(+ .btn.gold) { flex: 1 1 40%; }
   .fq-ask b { width: 100%; }
 }

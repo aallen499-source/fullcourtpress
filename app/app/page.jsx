@@ -23,6 +23,8 @@ import CoachSuggestion from './CoachSuggestion';
 import QuestionnaireKit from './QuestionnaireKit';
 import FirstQuestionnaire from './FirstQuestionnaire';
 import { firstQuestionnaire, landingListOf, readFirstQ, saveFirstQ } from '@/lib/first-questionnaire';
+import { needsAddress, readTeam, saveTeam } from '@/lib/first-coach';
+import FirstCoach from './FirstCoach';
 import ImportRoster from './ImportRoster';
 import UpgradePrompt from './UpgradePrompt';
 import { normSchool } from '@/lib/roster-import';
@@ -444,6 +446,13 @@ export default function AppHome() {
   // The first-questionnaire card on Today (lib/first-questionnaire.js):
   // { closed, opened }, kept in this browser.
   const [firstQ, setFirstQ] = useState({});
+  // "Write to your first coach" on Today (lib/first-coach.js): the answer
+  // from /api/first-coach, null until it arrives, and which school is open.
+  const [firstCoach, setFirstCoach] = useState(null);
+  const [fcOpen, setFcOpen] = useState(null); // a coach row id
+  const [fcTeam, setFcTeam] = useState('');
+  const [fcBusy, setFcBusy] = useState(false);
+  const [fcError, setFcError] = useState('');
   // When this page was loaded. The Today list reads the clock through this so
   // rendering stays pure; a day-old tab refreshes on next open anyway.
   const [loadedAt] = useState(() => Date.now());
@@ -783,6 +792,7 @@ export default function AppHome() {
       try { setupSeen = localStorage.getItem(`rg-setup-seen-${authedUser.id}`) === '1'; } catch { /* no storage */ }
       if (brandNew && p?.role !== 'coach' && !setupSeen) setSetupOpen(true);
       setFirstQ(readFirstQ(authedUser.id));
+      setFcTeam(readTeam(authedUser.id));
       setCoaches(coachesRes.data || []);
       setFilm(filmRes.data || []);
       setEvents(eventsRes.data || []);
@@ -1547,8 +1557,10 @@ export default function AppHome() {
     setBatch({ step: 'pick', lane: start, selected: batchPreselect(start, now), templateId: tpl?.id || null, queue: [], index: 0, results: {}, now });
   }
 
-  function loadBatchCoach(coachId, templateId) {
-    const c = coaches.find((x) => x.id === coachId);
+  // `fresh` is the row itself, for a coach saved a moment ago that this
+  // render's `coaches` doesn't have yet.
+  function loadBatchCoach(coachId, templateId, fresh = null) {
+    const c = fresh || coaches.find((x) => x.id === coachId);
     const t = templateById(templateId);
     if (!c || !t) return;
     setBatchSubject(fillMergeTags(t.subject, c, profileForTags(c)));
@@ -1562,13 +1574,13 @@ export default function AppHome() {
 
   // Straight to the write step for one coach — the button in the open-alert
   // email and the Today list both land here.
-  function writeToCoach(coachId, templateKey = 't_followup') {
-    const c = coaches.find((x) => x.id === coachId);
+  function writeToCoach(coachId, templateKey = 't_followup', fresh = null) {
+    const c = fresh || coaches.find((x) => x.id === coachId);
     if (!c || !(c.email || '').trim()) return false;
     const tpl = findTemplate(templates, templateKey) || findTemplate(templates, 't_followup') || templates[0];
     if (!tpl) return false;
     setBatch({ step: 'write', lane: c.tier || 'target', selected: [c.id], templateId: tpl.id, queue: [c.id], index: 0, results: {}, now: loadedAt });
-    loadBatchCoach(c.id, tpl.id);
+    loadBatchCoach(c.id, tpl.id, fresh);
     return true;
   }
 
@@ -1589,6 +1601,8 @@ export default function AppHome() {
     alert(
       cardWaiting
         ? `Your profile is live at recruitgrid.app/${slug}.\n\nNext: send your first questionnaire. It's at the top of your roster.`
+        : firstCoach?.items?.some((x) => !x.limit)
+        ? `Your profile is live at recruitgrid.app/${slug}.\n\nNext: write to your first coach. It's at the top of your roster.`
         : needsEmail
         ? `Your profile is live at recruitgrid.app/${slug}.\n\nNext: find the coach's email for ${needsEmail.school}. The link is on that school in your roster.`
         : `Your profile is live at recruitgrid.app/${slug}.\n\nNext: add the schools you want to hear from, and each one comes with a link to its coaching staff.`
@@ -2664,6 +2678,33 @@ export default function AppHome() {
     setCoaches((cs) => [data, ...cs]);
   }
 
+  // "Get the email and start writing": the address goes on the roster row,
+  // then the first email opens on it, with Help me write it in the line box.
+  async function writeFirstCoach(item) {
+    setFcBusy(true);
+    setFcError('');
+    try {
+      const res = await fetch('/api/first-coach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coachId: item.coachId, gender: fcGender }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.coach) {
+        setFcError(json.error || 'That did not work. Try again.');
+        return;
+      }
+      const saved = json.coach;
+      setCoaches((cs) => cs.map((c) => (c.id === saved.id ? saved : c)));
+      setFcOpen(null);
+      if (!writeToCoach(saved.id, 't_intro', saved)) openEditCoach(saved);
+    } catch {
+      setFcError('Couldn’t reach RecruitGrid. Check your connection and try again.');
+    } finally {
+      setFcBusy(false);
+    }
+  }
+
   function updateFirstQ(patch) {
     const next = { ...firstQ, ...patch };
     setFirstQ(next);
@@ -3330,6 +3371,21 @@ export default function AppHome() {
       .catch(() => {});
     return () => { gone = true; };
   }, [loading, role, activeTab, rosterHasThree, finderStripHidden, finderTeaser]);
+
+  // Which of the schools with no coach address RecruitGrid has one for. Asked
+  // again when that list of schools changes, or the team is picked.
+  const fcSchools = coaches.filter(needsAddress).map((c) => `${c.id}:${c.school}`).sort().join('|');
+  const fcGender = fcTeam || athleteGenderFrom(new Set(camps.map((c) => c.camp_id).filter(Boolean)), sharedCamps);
+  useEffect(() => {
+    if (loading || role === 'coach' || activeTab !== 'roster' || !fcSchools) return;
+    let gone = false;
+    fetch(`/api/first-coach?gender=${fcGender}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!gone) setFirstCoach(d?.items ? d : { items: [] }); })
+      // Today falls back to the link to the school's own page.
+      .catch(() => { if (!gone) setFirstCoach({ items: [] }); });
+    return () => { gone = true; };
+  }, [loading, role, activeTab, fcSchools, fcGender]);
   // College Finder's coach lines: one sport and team at a time, fetched when
   // the tab is open. The answer says whether this account gets names and
   // addresses (Athlete plans, owner, accounts from before Nov 11) or only
@@ -3754,6 +3810,7 @@ export default function AppHome() {
   // ---- Today: the few things worth doing right now, most urgent first.
   // Built only from what's already stored, so it's never wrong about the
   // athlete; capped at five so it reads as a plan, not a pile.
+  const fcItems = (firstCoach?.items || []).filter((x) => coaches.some((c) => c.id === x.coachId && needsAddress(c)));
   const todayItems = (() => {
     if (role === 'coach') return [];
     const DAY = 86400000;
@@ -3848,18 +3905,50 @@ export default function AppHome() {
     });
     if (quiet.length) {
       const lane = quiet.some((c) => c.tier === 'target') ? 'target' : 'dream';
-      const n = quiet.filter((c) => c.tier === lane).length;
+      const inLane = quiet.filter((c) => c.tier === lane);
+      const n = inLane.length;
+      const only = n === 1 ? inLane[0] : null;
+      // An address on the list and no email yet is a first email waiting to
+      // be sent, not a coach who hasn't heard back "in 30+ days".
+      const neverWritten = inLane.every((c) => !lastContactAt(c));
       items.push({
         key: 'quiet',
         icon: '✉️',
-        text: <><b>{n} {TIER_LABELS[lane]} school{n === 1 ? '' : 's'}</b> haven&apos;t heard from you in 30+ days.</>,
-        action: 'Write to them',
-        onClick: () => openBatch(lane),
+        text: neverWritten ? (
+          only ? <><b>Send your first email to {only.school || only.name}.</b> The coach&apos;s address is on your list.</>
+            : <><b>{n} {TIER_LABELS[lane]} schools</b> are ready for a first email.</>
+        ) : (
+          <><b>{n} {TIER_LABELS[lane]} school{n === 1 ? '' : 's'}</b> {n === 1 ? 'hasn’t' : 'haven’t'} heard from you in 30+ days.</>
+        ),
+        action: only && neverWritten ? 'Write it' : 'Write to them',
+        onClick: () => { if (!(only && neverWritten && writeToCoach(only.id, 't_intro'))) openBatch(lane); },
       });
     }
 
     const noEmail = coaches.filter((c) => !(c.email || '').trim() && c.status === 'not_contacted');
-    if (noEmail.length && published) {
+    // Schools RecruitGrid already has a coach's address for come first
+    // (lib/first-coach.js). Until that answer arrives, nothing: a row that
+    // says "find it" and then changes its mind is worse than a short wait.
+    if (noEmail.length && published && fcItems.length) {
+      const it = fcItems.find((x) => x.coachId === fcOpen) || fcItems[0];
+      const have = it.kind === 'staff' ? 'the program’s email' : 'a coach’s email';
+      items.push({
+        key: 'emails',
+        icon: '✉️',
+        text: it.needTeam ? (
+          <><b>Write to {coaches.some((c) => lastContactAt(c) || (c.email || '').trim()) ? 'your next' : 'your first'} coach.</b>{` Pick your team and we’ll show who to write to at ${it.school}.`}</>
+        ) : it.limit ? (
+          <><b>{noEmail.length} school{noEmail.length === 1 ? '' : 's'}</b> on your list {noEmail.length === 1 ? 'needs' : 'need'} a coach&apos;s email. Start with {it.school}.</>
+        ) : coaches.some((c) => lastContactAt(c) || (c.email || '').trim()) ? (
+          <><b>{noEmail.length} more school{noEmail.length === 1 ? '' : 's'} to write to.</b>{` We have ${have} for ${it.school}.`}</>
+        ) : (
+          <><b>Write to your first coach.</b>{` We have ${have} for ${it.school}.`}</>
+        ),
+        action: it.limit ? 'Find it' : it.needTeam ? 'Pick your team' : 'See the coach',
+        onClick: () => { setFcError(''); setFcOpen(it.coachId); },
+        panel: fcOpen ? it : null,
+      });
+    } else if (noEmail.length && published && (firstCoach || !fcSchools)) {
       const first = noEmail[0];
       items.push({
         key: 'emails',
@@ -4095,7 +4184,12 @@ export default function AppHome() {
                   onSent={(url) => markFirstQuestionnaireSent(firstQView, url)}
                   onPick={() => pickQuestionnaire(firstQView.phase === 'pick' ? firstQList : null)}
                   onWrite={() => { if (!writeToCoach(firstQView.coach.id, 't_intro')) openEditCoach(firstQView.coach); }}
-                  onAddEmail={() => openEditCoach(firstQView.coach)}
+                  onAddEmail={() => {
+                    // The same school's coach, if RecruitGrid has one, opens
+                    // right below instead of the full coach form.
+                    const have = published && fcItems.find((x) => x.coachId === firstQView.coach?.id && !x.limit);
+                    if (have) { setFcError(''); setFcOpen(have.coachId); } else openEditCoach(firstQView.coach);
+                  }}
                   onClose={() => updateFirstQ({ closed: true })}
                 />
               )}
@@ -4104,9 +4198,10 @@ export default function AppHome() {
               ) : (
                 <ul className="today-list">
                   {todayItems.map((it) => (
-                    <li key={it.key} className={`today-item ${it.tone || ''}`}>
+                    <li key={it.key} className={`today-item ${it.tone || ''}${it.panel ? ' open' : ''}`}>
                       <span className="today-icon" aria-hidden="true">{it.icon}</span>
                       <span className="today-text">{it.text}</span>
+                      {!it.panel && (
                       <span className="today-actions">
                         {it.done && (
                           <button type="button" className="today-done" onClick={it.done} title="Mark done">Done</button>
@@ -4117,6 +4212,23 @@ export default function AppHome() {
                           <button type="button" className="btn gold small" onClick={it.onClick}>{it.action} →</button>
                         )}
                       </span>
+                      )}
+                      {it.panel && (
+                        <FirstCoach
+                          item={it.panel}
+                          at={fcItems.indexOf(it.panel)}
+                          count={fcItems.length}
+                          of={firstCoach.of}
+                          left={firstCoach.left}
+                          busy={fcBusy}
+                          error={fcError}
+                          onTeam={(team) => { setFcTeam(team); saveTeam(user.id, team); }}
+                          onWrite={() => writeFirstCoach(it.panel)}
+                          onNext={() => { setFcError(''); setFcOpen(fcItems[(fcItems.indexOf(it.panel) + 1) % fcItems.length].coachId); }}
+                          onClose={() => setFcOpen(null)}
+                          onUpgrade={() => setUpgradeReason('finder')}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>
