@@ -6,6 +6,7 @@ import { STATE_NAMES } from '@/lib/questionnaire-directory';
 import { genderOfText } from '@/lib/list-matches';
 import { landingLinkFor } from '@/lib/landing-school';
 import { track } from '@vercel/analytics';
+import { FilmLinkNote } from './FilmLinkCheck';
 
 // Three minutes from sign-in to coach-ready.
 //
@@ -487,6 +488,7 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
             <div className="field">
               <label>Hudl or YouTube link</label>
               <input autoFocus type="url" value={filmUrl} onChange={(e) => setFilmUrl(e.target.value)} placeholder="https://www.hudl.com/video/…" />
+              <FilmLinkNote url={filmUrl} />
             </div>
             <p className="hint">No highlight video yet? A link to a full game works too, or skip this and add film later from the Film tab.</p>
             {actions(filmUrl.trim() ? 'Save & next →' : 'Next →', { skip: !film.length })}

@@ -43,6 +43,7 @@ import { touchForSignup } from '@/lib/first-touch';
 import { mailDevice, gmailLink, mailtoLink } from '@/lib/open-email';
 import XReplies from './XReplies';
 import ReferencesEditor from './ReferencesEditor';
+import { FilmLinkNote, FilmLockerNotice, askAboutFilm, mergeAnswers } from './FilmLinkCheck';
 import FinderRow from './FinderRow';
 import CoachTeam from './CoachTeam';
 import SchoolOverview from './SchoolOverview';
@@ -519,6 +520,8 @@ export default function AppHome() {
   const [editingFilmId, setEditingFilmId] = useState(null);
   const [filmForm, setFilmForm] = useState(emptyFilmForm);
   const [filmUploadStatus, setFilmUploadStatus] = useState('');
+  // Whether a coach can open each Google Drive clip: { [link]: 'open' | 'private' | 'unknown' }.
+  const [filmAnswers, setFilmAnswers] = useState({});
 
   // Templates
   const [templates, setTemplates] = useState([]);
@@ -3386,6 +3389,16 @@ export default function AppHome() {
       .catch(() => { if (!gone) setFirstCoach({ items: [] }); });
     return () => { gone = true; };
   }, [loading, role, activeTab, fcSchools, fcGender]);
+  // Google Drive clips a coach can't open (lib/film-link-check.js). Looked at
+  // when the Film Locker is open, each link once per visit; "Check again" asks
+  // about the private ones.
+  const filmToCheck = film.map((f) => f.url).filter((u) => u && !filmAnswers[u]).join('\n');
+  useEffect(() => {
+    if (loading || role === 'coach' || activeTab !== 'film' || !filmToCheck) return;
+    let gone = false;
+    askAboutFilm(filmToCheck.split('\n')).then((now) => { if (!gone && Object.keys(now).length) setFilmAnswers((old) => mergeAnswers(old, now)); });
+    return () => { gone = true; };
+  }, [loading, role, activeTab, filmToCheck]);
   // College Finder's coach lines: one sport and team at a time, fetched when
   // the tab is open. The answer says whether this account gets names and
   // addresses (Athlete plans, owner, accounts from before Nov 11) or only
@@ -4768,6 +4781,7 @@ export default function AppHome() {
               + Add Film
             </button>
           </div>
+          <FilmLockerNotice film={film} answers={filmAnswers} onAnswers={(now) => setFilmAnswers((old) => mergeAnswers(old, now))} />
           {film.length === 0 ? (
             <div className="empty">
               <b>Your locker is empty</b>
@@ -4784,6 +4798,7 @@ export default function AppHome() {
                       {[f.category === 'full_game' ? 'Full game' : f.category === 'highlight' ? 'Highlights' : '', f.season, f.jersey_number ? `#${f.jersey_number}` : '', f.sport].filter(Boolean).join(' · ')}
                     </div>
                     <div className="film-desc">{f.description || ''}</div>
+                    {filmAnswers[f.url] === 'private' && <span className="film-private">Private · coaches can&apos;t open it</span>}
                     <div className="film-foot">
                       {f.url ? (
                         <a className="film-link" href={f.url} target="_blank" rel="noopener noreferrer">
@@ -7543,22 +7558,21 @@ export default function AppHome() {
                 <label>Title</label>
                 <input value={filmForm.title} onChange={(e) => setFilmForm({ ...filmForm, title: e.target.value })} />
               </div>
-              <div className="field-row">
-                <div className="field">
-                  <label>Link (Hudl, YouTube, etc.) · optional</label>
-                  <input value={filmForm.url} onChange={(e) => setFilmForm({ ...filmForm, url: e.target.value })} placeholder="https://" />
-                </div>
-                <div className="field">
-                  <label>Sport / event</label>
-                  <input value={filmForm.sport} onChange={(e) => setFilmForm({ ...filmForm, sport: e.target.value })} />
-                </div>
+              <div className="field">
+                <label>Link (Hudl, YouTube, Google Drive) · optional</label>
+                <input value={filmForm.url} onChange={(e) => setFilmForm({ ...filmForm, url: e.target.value })} placeholder="https://" />
+                <FilmLinkNote url={filmForm.url} onAnswer={(now) => setFilmAnswers((old) => mergeAnswers(old, now))} />
               </div>
               <div className="field">
                 <label>Or upload a video file</label>
                 <input type="file" accept="video/*" onChange={uploadFilmFile} />
-                <div className="hint" style={{ marginTop: 6 }}>{filmUploadStatus || 'Up to 5GB (full games welcome). Creates a unique link you can send to coaches.'}</div>
+                <div className="hint hint-sm" style={{ marginTop: 6 }}>{filmUploadStatus || 'Up to 5GB (full games welcome). Creates a unique link you can send to coaches.'}</div>
               </div>
               <div className="field-row">
+                <div className="field">
+                  <label>Sport / event</label>
+                  <input value={filmForm.sport} onChange={(e) => setFilmForm({ ...filmForm, sport: e.target.value })} />
+                </div>
                 <div className="field">
                   <label>Type</label>
                   <select value={filmForm.category || ''} onChange={(e) => setFilmForm({ ...filmForm, category: e.target.value })}>
@@ -7567,15 +7581,15 @@ export default function AppHome() {
                     <option value="full_game">Full game, unedited</option>
                   </select>
                 </div>
-                <div className="field-row" style={{ gridTemplateColumns: '1.4fr 1fr' }}>
-                  <div className="field">
-                    <label>Season or date</label>
-                    <input value={filmForm.season || ''} onChange={(e) => setFilmForm({ ...filmForm, season: e.target.value })} placeholder="2025-26 Varsity" />
-                  </div>
-                  <div className="field">
-                    <label>Jersey #</label>
-                    <input value={filmForm.jersey_number || ''} onChange={(e) => setFilmForm({ ...filmForm, jersey_number: e.target.value })} placeholder="12" />
-                  </div>
+              </div>
+              <div className="field-row" style={{ gridTemplateColumns: '1.4fr 1fr' }}>
+                <div className="field">
+                  <label>Season or date</label>
+                  <input value={filmForm.season || ''} onChange={(e) => setFilmForm({ ...filmForm, season: e.target.value })} placeholder="2025-26 Varsity" />
+                </div>
+                <div className="field">
+                  <label>Jersey #</label>
+                  <input value={filmForm.jersey_number || ''} onChange={(e) => setFilmForm({ ...filmForm, jersey_number: e.target.value })} placeholder="12" />
                 </div>
               </div>
               <div className="field">
