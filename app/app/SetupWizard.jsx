@@ -6,7 +6,7 @@ import { STATE_NAMES } from '@/lib/questionnaire-directory';
 import { genderOfText } from '@/lib/list-matches';
 import { landingLinkFor } from '@/lib/landing-school';
 import { track } from '@vercel/analytics';
-import { gradYearOptions } from '@/lib/grad-years';
+import { gradYearOptions, YOUNGER_NOTE, YOUNGER_NOTE_PARENT } from '@/lib/grad-years';
 import { FilmLinkNote } from './FilmLinkCheck';
 
 // Three minutes from sign-in to coach-ready.
@@ -431,6 +431,7 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
                 </select>
               </div>
             </div>
+            <p className="hint">{isParent ? YOUNGER_NOTE_PARENT : YOUNGER_NOTE}</p>
             {isParent && (
               <p className="hint">
                 {`Coaches like hearing from the athlete. You can set everything up here and have ${first || 'your athlete'} send the emails, or send them yourself.`}

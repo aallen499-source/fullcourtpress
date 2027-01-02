@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { QUESTIONS, quizResult, quizToProfile, quizLanes, gradeLabel, phrase } from '@/lib/quiz';
 import { STATE_NAMES } from '@/lib/questionnaire-directory';
-import { gradYearOptions } from '@/lib/grad-years';
+import { gradYearOptions, YOUNGER_NOTE, YOUNGER_NOTE_PARENT } from '@/lib/grad-years';
 
 // Nine taps, then a result. Nothing is sent anywhere: the answers live in this
 // browser only (localStorage), which is also what lets the setup screens
@@ -92,6 +92,7 @@ export default function QuizClient() {
             </button>
           ))}
         </div>
+        {q.options === 'gradYears' && <p className="quiz-note">{answers.who && answers.who !== 'athlete' ? YOUNGER_NOTE_PARENT : YOUNGER_NOTE}</p>}
         {step > 0 && (
           <button type="button" className="quiz-back" onClick={() => go(step - 1)}>← Back</button>
         )}

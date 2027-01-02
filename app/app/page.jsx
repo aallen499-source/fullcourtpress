@@ -40,6 +40,7 @@ import { FINDER_SPORTS, DIVISIONS as FINDER_DIVISIONS, finderSport, coachGender,
 import { schoolKeys } from '@/lib/coach-finder';
 import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom, questionnaireSent } from '@/lib/landing-school';
 import { touchForSignup } from '@/lib/first-touch';
+import { beforeHighSchool, youngerError } from '@/lib/grad-years';
 import { mailDevice, gmailLink, mailtoLink } from '@/lib/open-email';
 import XReplies from './XReplies';
 import ReferencesEditor from './ReferencesEditor';
@@ -2804,8 +2805,15 @@ export default function AppHome() {
     setLoginEmailState('sent');
   }
 
+  // A year already saved is left alone: only a new one is refused.
+  const tooYoungNow = () => beforeHighSchool(infoForm.gradYear) && String(infoForm.gradYear) !== String(profile?.grad_year || '');
+
   async function saveInfo(e) {
     if (e && e.preventDefault) e.preventDefault();
+    if (tooYoungNow()) {
+      alert(youngerError());
+      return;
+    }
     const { error } = await supabase.from('profiles').upsert(
       {
         id: user.id,
@@ -2917,6 +2925,10 @@ export default function AppHome() {
     }
     if (!infoForm.name) {
       alert("Add your name in the fields above first. It's what coaches will see at the top of the page.");
+      return;
+    }
+    if (tooYoungNow()) {
+      setPublishError(youngerError());
       return;
     }
     const { error } = await supabase.from('profiles').upsert(
