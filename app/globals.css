@@ -102,6 +102,37 @@ body {
   gap: 0.5rem;
 }
 
+/* "or use any email", between Google and the email box. */
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--sub);
+  font-size: 0.8125rem;
+}
+
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* On "Check your email", for Gmail addresses. */
+.auth-skip {
+  padding: 14px;
+  background: #F6EBD3;
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+}
+
+.auth-skip b {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 0.9375rem;
+}
+
 .muted {
   color: var(--sub);
   font-size: 0.9375rem;

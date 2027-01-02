@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { createClient } from '@/lib/supabase-browser';
 import { touchForSignup } from '@/lib/first-touch';
 import { cleanCode, isCodeShaped, SIGN_IN_CODE_LENGTH } from '@/lib/sign-in-code';
 import { trackSlugFrom } from '@/lib/landing-school';
 import { looksLikeSchoolEmail } from '@/lib/school-email';
+import { isInAppBrowser } from '@/lib/in-app-browser';
 
 // "Continue with Google" (added Dec 10 2026, two thirds of sign-ups use
 // Gmail). Hidden until the Google provider is switched on in Supabase and
@@ -17,6 +18,31 @@ const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
 // Gmail does. Dec 10 2026: 5 of 10 iCloud sign-ups in 30 days never finished
 // (6 of 35 for Gmail), and Resend showed every one of those emails delivered.
 const isAppleMail = (email) => /@(icloud|me|mac)\.com\s*$/i.test(email || '');
+
+const isGmail = (email) => /@(gmail|googlemail)\.com\s*$/i.test(email || '');
+
+const noSubscription = () => () => {};
+const inAppNow = () => isInAppBrowser(navigator.userAgent, navigator.standalone === true);
+
+// Above the email box since Jan 2027: below it, 9 of 17 Gmail sign-ups typed
+// their address and waited for a code instead.
+function GoogleButton({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{ background: '#fff', color: '#1f1f1f', border: '1px solid var(--line)', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%' }}
+    >
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+        <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
+        <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+        <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
+      </svg>
+      Continue with Google
+    </button>
+  );
+}
 
 const SCHOOL_EMAIL_TIP =
   'That looks like a school email. Many school districts block email from outside the school, so the code may never arrive. A personal or parent email works best.';
@@ -51,6 +77,10 @@ export default function SignIn() {
   // Seconds until "Send a new code" works again.
   const [wait, setWait] = useState(0);
   const [resent, setResent] = useState(false);
+  const inApp = useSyncExternalStore(noSubscription, inAppNow, () => false);
+  const google = GOOGLE_ON && !inApp;
+  // Not while they're correcting a typo: that screen is about the address.
+  const googleFirst = google && !fixing;
 
   useEffect(() => {
     // "Get Started — Free" on the homepage sends brand-new visitors here
@@ -88,7 +118,7 @@ export default function SignIn() {
     // which is indistinguishable from the page looping.
     if (params.get('error') === 'link_invalid') {
       setError(
-        "That sign-in link didn't work. It may have expired, already been used, or been opened in a different browser. Enter your email below and we'll send a fresh one."
+        "That sign-in link didn't work. It may have expired, already been used, or been opened in a different browser. Enter your email below and we'll send a new code."
       );
     }
     try {
@@ -169,7 +199,9 @@ export default function SignIn() {
     else { setResent(true); setCode(''); setWait(RESEND_WAIT); }
   }
 
-  async function signInWithGoogle() {
+  // `address` is one already typed: it picks that account on Google's screen,
+  // so a shared phone doesn't open someone else's.
+  async function signInWithGoogle(address = '') {
     setError('');
     const supabase = createClient();
     // OAuth can't carry user metadata the way the email sign-up does, so the
@@ -177,9 +209,12 @@ export default function SignIn() {
     // the app saves the source onto the new account (app/app/page.jsx).
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}` },
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}`,
+        ...(address ? { queryParams: { login_hint: address } } : {}),
+      },
     });
-    if (error) setError(error.message);
+    if (error) (address ? setCodeError : setError)(error.message);
   }
 
   async function signInWithCode(e) {
@@ -243,10 +278,12 @@ export default function SignIn() {
           </button>
         </form>
         {codeError && <p role="alert" className="error">{codeError}</p>}
-        <p className="muted">
-          Reading your email on your phone? Type the code here. Or tap the link in
-          the same email. Either one works for about an hour.
-        </p>
+        {google && isGmail(email) && (
+          <div className="auth-skip">
+            <b>Using Gmail? You can skip the code.</b>
+            <GoogleButton onClick={() => signInWithGoogle(email.trim())} />
+          </div>
+        )}
         {/* Two athletes lost accounts by 2026-11-03 to a typo in their own
             address: it silently created a second, empty account and sent the
             email to an inbox they could not open. Shortened on 2026-12-04 when
@@ -264,10 +301,8 @@ export default function SignIn() {
           </p>
         )}
         <p className="muted">
-          Read the address back. One wrong character and the code goes to an inbox
-          you can&apos;t open. Nothing yet? Check your spam or junk folder. School email
-          accounts sometimes block outside mail, a personal address usually works
-          better.
+          Nothing yet? Check your spam or junk folder, then read the address above. One
+          wrong character sends the code to an inbox you can&apos;t open.
         </p>
         {/* Resend without starting over (Dec 10 2026). Before this the only way
             to get a second email was to go back and send the form again. */}
@@ -291,9 +326,14 @@ export default function SignIn() {
         >
           That&apos;s not right. Change it
         </button>
+        <p className="muted small">You can also tap the link in the same email. Both work for about an hour.</p>
       </main>
     );
   }
+
+  const howTo = google
+    ? "No password to remember. Use Google, or we'll email you a 6-digit code."
+    : "No password to remember. We'll email you a 6-digit code.";
 
   return (
     <main className="auth-wrap">
@@ -302,15 +342,22 @@ export default function SignIn() {
         {fixing
           ? 'Check it character by character, especially the part before the @. If you have signed in before, it has to be the same address you used then, or you will land in a new empty account.'
           : track
-          ? "Enter your email and we'll send a code. Once you're in, the school is ready to add to your list in one tap, with its questionnaire link."
+          ? `${google ? "Use Google, or we'll email you a 6-digit code." : "Enter your email and we'll send a code."} Once you're in, the school is ready to add to your list in one tap, with its questionnaire link.`
           : isParent
-          ? "Use your own email. No password: we'll send you a link that creates the account, then you'll set up your athlete's profile."
+          ? `Use your own email, not your athlete's. ${google ? 'Sign in with Google or a 6-digit code' : "We'll email you a 6-digit code"}, then set up your athlete's profile. No password to remember.`
           : isNewIntent
-          ? "One email, no password. We'll send you a link that creates your account and takes you straight into the app."
+          ? howTo
           : prefilled
           ? "We found the email you started with below. Confirm it's still right, or use a different one."
-          : "No password. Enter your email and we'll send you a link that signs you in."}
+          : `${howTo} Signed in before? Use the same email as last time.`}
       </p>
+
+      {googleFirst && (
+        <>
+          <GoogleButton onClick={() => signInWithGoogle()} />
+          <p className="auth-or">or use any email</p>
+        </>
+      )}
 
       <form onSubmit={sendLink}>
         <label htmlFor="email">Email address</label>
@@ -330,28 +377,9 @@ export default function SignIn() {
           <p className="muted" style={{ fontWeight: 600, marginTop: 0 }} role="note">{SCHOOL_EMAIL_TIP}</p>
         )}
         <button type="submit" disabled={sending}>
-          {sending ? 'Sending…' : isNewIntent ? 'Send my sign-up link' : 'Email me a sign-in link'}
+          {sending ? 'Sending…' : 'Email me a code'}
         </button>
       </form>
-
-      {GOOGLE_ON && (
-        <>
-          <p className="muted small" style={{ textAlign: 'center', margin: '12px 0' }}>or</p>
-          <button
-            type="button"
-            onClick={signInWithGoogle}
-            style={{ background: '#fff', color: '#1f1f1f', border: '1px solid var(--line)', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%' }}
-          >
-            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-              <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
-              <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
-              <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
-              <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
-            </svg>
-            Continue with Google
-          </button>
-        </>
-      )}
 
       {error && <p role="alert" className="error">{error}</p>}
 
