@@ -31,6 +31,7 @@ import { GET as referrals } from '@/app/api/cron/referrals/route';
 import { GET as planTips } from '@/app/api/cron/plan-tips/route';
 import { GET as freeLimit } from '@/app/api/cron/free-limit/route';
 import { createAdminClient } from '@/lib/supabase-admin';
+import { youngPause } from '@/lib/young-pause';
 
 function isAuthorized(request) {
   // Fail closed — an unset CRON_SECRET would otherwise make "Bearer undefined"
@@ -46,6 +47,12 @@ export async function GET(request) {
   }
 
   const jobs = [
+    // Before anything that sends email: accounts below freshman year get none
+    // until August 1 before 9th grade (lib/young-pause.js).
+    ['youngPause', async () => {
+      const done = await youngPause(createAdminClient());
+      return Response.json(done, { status: done.failed ? 500 : 200 });
+    }],
     // First: a Season Pass gift someone picked a day for (lib/season-gift.js),
     // often December 25, should be waiting when the athlete wakes up.
     ['seasonGifts', seasonGifts],

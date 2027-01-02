@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase-admin';
 import { getEmbedUrl, isUploadedVideoUrl } from '@/lib/video-embed';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { beforeHighSchool } from '@/lib/grad-years';
 import styles from './watch.module.css';
 
 // Read with the service-role key rather than the anon key on purpose. film's
@@ -20,6 +21,9 @@ async function getSharedFilm(shareId) {
     .select('name, sport, grad_year, school, public_slug, public_published, avatar_url')
     .eq('id', film.user_id)
     .maybeSingle();
+
+  // Paused until freshman year (lib/young-pause.js).
+  if (beforeHighSchool(profile?.grad_year)) return null;
 
   return { film, profile };
 }

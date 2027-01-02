@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
 const jiti = createJiti(import.meta.url, { alias: { '@': root }, moduleCache: true, fsCache: false });
-const { beforeHighSchool, gradYearOptions, youngerError } = await jiti.import(`${root}/lib/grad-years.js`);
+const { beforeHighSchool, gradYearOptions, opensOn, youngerError } = await jiti.import(`${root}/lib/grad-years.js`);
 const { gradeLabel } = await jiti.import(`${root}/lib/quiz.js`);
 let failed = 0;
 const ok = (name, cond) => { console.log(`  ${cond ? 'ok  ' : 'FAIL'}   ${name}`); if (!cond) failed++; };
@@ -21,9 +21,10 @@ ok('a saved year the list doesn’t have is kept, in order', gradYearOptions(jan
 ok('8th graders and younger are before high school', ['2031', '2032', 2033, 'Class of 2031'].every((g) => beforeHighSchool(g, jan1)));
 ok('freshmen and up, graduates and blanks are not', ['2026', '2027', '2030', 2030, '', null, undefined, 'soon'].every((g) => !beforeHighSchool(g, jan1)));
 ok('an 8th grader can join in August', beforeHighSchool('2031', jul31) && !beforeHighSchool('2031', aug1));
+ok('the day it opens is the day the rule lets them in', opensOn('2031') === 'August 1, 2027' && opensOn('Class of 2032') === 'August 1, 2028' && ['2031', '2032'].every((g) => !beforeHighSchool(g, new Date(opensOn(g))) && beforeHighSchool(g, new Date(new Date(opensOn(g)) - 1))));
 ok('the list and the check agree', [dec31, jan1, jul31, aug1].every((d) => gradYearOptions(d).every((y) => !beforeHighSchool(y, d)) && beforeHighSchool(Number(gradYearOptions(d).at(-1)) + 1, d)));
 ok('the message names the last year allowed', /2030 yet/.test(youngerError(jan1)) && /2031 yet/.test(youngerError(aug1)));
-ok('My Info refuses a younger year on save and on publish', (readFileSync(`${root}/app/app/page.jsx`, 'utf8').match(/if \(tooYoungNow\(\)\)/g) || []).length === 2);
+ok('My Info refuses a younger year on save and on publish', (readFileSync(`${root}/app/app/page.jsx`, 'utf8').match(/if \(beforeHighSchool\(infoForm\.gradYear\)\)/g) || []).length === 2);
 ok('setup and the quiz both use this list', ['app/app/SetupWizard.jsx', 'app/quiz/QuizClient.jsx'].every((f) => /gradYearOptions\(/.test(readFileSync(`${root}/${f}`, 'utf8'))));
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

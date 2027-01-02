@@ -41,6 +41,7 @@ import { schoolKeys } from '@/lib/coach-finder';
 import { landingSchoolOf, landingLinkFor, onRoster, trackSlugFrom, questionnaireSent } from '@/lib/landing-school';
 import { touchForSignup } from '@/lib/first-touch';
 import { beforeHighSchool, youngerError } from '@/lib/grad-years';
+import YoungPause from './YoungPause';
 import { mailDevice, gmailLink, mailtoLink } from '@/lib/open-email';
 import XReplies from './XReplies';
 import ReferencesEditor from './ReferencesEditor';
@@ -2805,12 +2806,9 @@ export default function AppHome() {
     setLoginEmailState('sent');
   }
 
-  // A year already saved is left alone: only a new one is refused.
-  const tooYoungNow = () => beforeHighSchool(infoForm.gradYear) && String(infoForm.gradYear) !== String(profile?.grad_year || '');
-
   async function saveInfo(e) {
     if (e && e.preventDefault) e.preventDefault();
-    if (tooYoungNow()) {
+    if (beforeHighSchool(infoForm.gradYear)) {
       alert(youngerError());
       return;
     }
@@ -2927,7 +2925,7 @@ export default function AppHome() {
       alert("Add your name in the fields above first. It's what coaches will see at the top of the page.");
       return;
     }
-    if (tooYoungNow()) {
+    if (beforeHighSchool(infoForm.gradYear)) {
       setPublishError(youngerError());
       return;
     }
@@ -3491,6 +3489,7 @@ export default function AppHome() {
 
   if (loading) return <main className="auth-wrap"><p>Loading…</p></main>;
   if (!user) return <main className="auth-wrap"><p>Loading…</p></main>;
+  if (role !== 'coach' && beforeHighSchool(profile?.grad_year)) return <YoungPause gradYear={profile.grad_year} hasPage={!!profile.public_published} onSignOut={signOut} />;
 
   const visibleTabs = role === 'coach' ? TABS.filter((t) => !COACH_HIDDEN_TABS.includes(t.id)) : TABS;
   // What the bar renders. visibleTabs stays the full set so currentTab below

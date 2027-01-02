@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase-server';
 import { notFound } from 'next/navigation';
 import ProfileView from './ProfileView';
+import { beforeHighSchool } from '@/lib/grad-years';
 
 async function getPublishedProfile(slug) {
   const supabase = await createClient();
@@ -11,7 +12,8 @@ async function getPublishedProfile(slug) {
     .select('*')
     .eq('public_slug', slug)
     .single();
-  if (!profile) return null;
+  // Paused until freshman year (lib/young-pause.js).
+  if (!profile || beforeHighSchool(profile.grad_year)) return null;
 
   const { data: film } = await supabase
     .from('film')
