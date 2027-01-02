@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { QUESTIONS, quizResult, quizToProfile, quizLanes, gradeLabel, phrase } from '@/lib/quiz';
 import { STATE_NAMES } from '@/lib/questionnaire-directory';
+import { gradYearOptions } from '@/lib/grad-years';
 
 // Nine taps, then a result. Nothing is sent anywhere: the answers live in this
 // browser only (localStorage), which is also what lets the setup screens
@@ -12,10 +13,9 @@ import { STATE_NAMES } from '@/lib/questionnaire-directory';
 
 const KEY = 'rg-quiz';
 
-function optionsFor(q, thisYear) {
+function optionsFor(q, now) {
   if (q.options === 'gradYears') {
-    const y = thisYear;
-    return Array.from({ length: 7 }, (_, i) => [String(y + i), String(y + i), gradeLabel(y + i)]);
+    return gradYearOptions(now).map((y) => [y, y, gradeLabel(y, now)]);
   }
   if (q.options === 'states') {
     return Object.entries(STATE_NAMES).sort((a, b) => a[1].localeCompare(b[1])).map(([abbr, name]) => [abbr, name]);
@@ -43,7 +43,7 @@ function TopBar({ count, progress }) {
 
 export default function QuizClient() {
   // Read once: the clock is not something to call while rendering.
-  const [thisYear] = useState(() => new Date().getFullYear());
+  const [now] = useState(() => new Date());
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState({});
   const done = step >= QUESTIONS.length;
@@ -68,7 +68,7 @@ export default function QuizClient() {
   }
 
   if (!done) {
-    const opts = optionsFor(q, thisYear);
+    const opts = optionsFor(q, now);
     return (
       <main className="quiz-page">
         <TopBar count={`Question ${step + 1} of ${QUESTIONS.length}`} progress={(step / QUESTIONS.length) * 100} />

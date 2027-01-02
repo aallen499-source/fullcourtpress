@@ -6,6 +6,7 @@ import { STATE_NAMES } from '@/lib/questionnaire-directory';
 import { genderOfText } from '@/lib/list-matches';
 import { landingLinkFor } from '@/lib/landing-school';
 import { track } from '@vercel/analytics';
+import { gradYearOptions } from '@/lib/grad-years';
 import { FilmLinkNote } from './FilmLinkCheck';
 
 // Three minutes from sign-in to coach-ready.
@@ -66,7 +67,7 @@ const FIRST_EMAIL_ORDER = { target: 0, safety: 1, dream: 2 };
 
 export default function SetupWizard({ supabase, user, infoForm, film, alreadyPublished = false, publishedSlug = '', athleteGender = '', freeLimit = null, coachCount = 0, role = '', parentEmail = '', landing = null, onParentAdded, onProfileSaved, onFilmAdded, onCoachesAdded, onChooseCoach, onClose, onFinish, onGoRoster, onWriteFirst }) {
   const thisYear = new Date().getFullYear();
-  const gradYears = Array.from({ length: 7 }, (_, i) => String(thisYear + i));
+  const gradYears = gradYearOptions(new Date(), infoForm.gradYear);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -96,7 +97,7 @@ export default function SetupWizard({ supabase, user, infoForm, film, alreadyPub
   const quizLanes = Array.isArray(quiz.lanes) ? quiz.lanes : [];
   const [f, setF] = useState({
     name: infoForm.name || '',
-    gradYear: infoForm.gradYear || quizProfile.gradYear || '',
+    gradYear: infoForm.gradYear || (gradYears.includes(quizProfile.gradYear) ? quizProfile.gradYear : ''),
     sport: infoForm.sport || quizProfile.sport || '',
     position: infoForm.position || '',
     height: infoForm.height || '',
